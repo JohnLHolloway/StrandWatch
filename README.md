@@ -1,10 +1,16 @@
 # StrandWatch
 
-Experimental webcam filament runout detection for Klipper. Watch the bare strand between spool and feeder using a webcam snapshot URL. No markers, printed guides, GPIO, cloud service or firmware changes. **Monitor-only by default.** No real-printer accuracy claims yet.
+[Pi installation](INSTALL.md) · [MIT](LICENSE)
 
-## Try it on a Pi
+Watch the **end of a filament strand** travel from spool to feeder using a webcam and a local browser dashboard. No printed guide, switches, GPIO, cloud account or trained model. Works with HTTP snapshot feeds and optionally requests a Klipper pause through Moonraker.
 
-Use Python 3.10+ with venv support. Run from the same directory throughout. The default snapshot URL is http://127.0.0.1/webcam/?action=snapshot. For another camera, add `--camera 'http://HOST/path/to/snapshot'` to every command. Use trusted local endpoints only, not an MJPEG stream.
+**Experimental beta.** Monitor-only by default. Tested with simulated camera frames and mocked printer responses, not validated on a physical print. This is not jam detection or a safety device.
+
+![The StrandWatch dashboard tracking a synthetic blue filament in three zones](docs/dashboard.png)
+
+## Try the demo without a printer
+
+Python 3.10+ with venv support; Pillow is the only runtime dependency.
 
 ~~~sh
 git clone https://github.com/JohnLHolloway/StrandWatch.git
@@ -12,30 +18,53 @@ cd StrandWatch
 python3 -m venv .venv
 . .venv/bin/activate
 python -m pip install -r requirements.txt
-python strandwatch.py preview
+python strandwatch.py demo
 ~~~
 
-1. Open **preview.png**. Aim at a roughly vertical stretch of filament against an existing, stationary, contrasting background. Get at least 3–4 pixels across the strand. Keep the feeder, spool and moving parts outside the detection rectangle. On printers with a rising feeder, check the path from bottom to top. If the strand swings out of frame, this approach cannot distinguish that from runout.
-2. Pick a box in image pixels (left, top, width, height), wide enough for normal sway and at least five strand widths across. The numbers below are examples. Run preview again to see a green outline.
-3. With the printer idle and the strand **out of the box**, capture the background. Do not move the camera. Set --width to the strand thickness in pixels, not millimeters.
+Open **[127.0.0.1:8787](http://127.0.0.1:8787/)**. A simulated runout repeats about every 44 seconds. Open an event to replay it. Calibrate on the blue strand while all three zones are full. Demo mode never contacts a camera or printer. Ctrl+C stops it.
+
+## Use a real camera
+
+On a Pi, see the [service, SSH tunnel, update and uninstall guide](INSTALL.md). For a foreground session use **python strandwatch.py serve** to discover enabled, same-host Moonraker webcams at startup, or specify your snapshot URLs:
 
 ~~~sh
-python strandwatch.py preview --box 580 200 80 64
-python strandwatch.py empty --box 580 200 80 64 --width 4
-python strandwatch.py watch
+python strandwatch.py serve --camera 'http://127.0.0.1/webcam/?action=snapshot'
 ~~~
 
-4. While idle, move a loose piece of filament through the box. Look for **present → armed**, then **empty → RUNOUT: would pause** when removed. Repeat with normal sway and lighting changes. Ctrl+C stops the monitor. Recalibrate after changing framing or lighting. Local preview and calibration files are ignored by Git; don't publish them.
-5. Run monitor-only through a supervised print before considering control. Verify your Klipper PAUSE macro and Moonraker permissions independently. Only then opt in with **python strandwatch.py watch --pause**. Defaults to http://127.0.0.1:7125 (override with --moonraker). No resume, heater or motion commands. Keep supervising the printer.
+Repeat **--camera** for a selector. Only one feed is analyzed at a time. Use an HTTP(S) still image, not an MJPEG stream. The default Moonraker address is http://127.0.0.1:7125. Relative snapshot paths resolve against the host's standard web port. Supply URLs explicitly for external cameras, unusual ports or proxies. No redirects or credential support.
 
-## How it decides
+1. **Aim upstream.** Frame a long, straight stretch of opaque filament against a plain, still background. Aim for at least 4 pixels across the strand, with clear space on either side. Leave enough strand after the last zone for detection, network delay and parking. Check the full travel of a rising feeder. Reaiming a shared webcam can disrupt print monitoring.
+2. **Calibrate with filament loaded.** Freeze the view, click the strand near its middle and save. StrandWatch estimates its width, angle, color and nearby background. Zone 1 must be nearest the spool, zone 3 nearest the feeder. Reverse the order if necessary. Recalibrate after changing material, camera position, focus or lighting.
+3. **Test while idle.** Pass a loose end slowly through all zones toward the feeder. Expect “would pause” and a replay. Try sway, different light and a blocked lens. Do not pull on loaded filament, touch a moving printer or rely on the demo's score for real-world performance.
+4. **Observe a supervised print** in monitor mode. Enable browser notifications if supported; the tab must remain open. Confirm the strand stays visible across the whole print. Verify your PAUSE macro independently before considering the [explicit control option](INSTALL.md#camera-and-pause-options).
 
-Each row is compared with the empty reference using maximum RGB channel difference. A narrow band of changed pixels votes present; a close match votes empty. At least 80% of rows must agree. Other frames are unknown. This is a presence test, not strand identification or motion tracking.
+The original preview/empty/watch prototype has been superseded. Old rectangle calibrations are not imported. Stop any old watcher before starting this version.
 
-Three consecutive present samples arm detection. Five consecutive empty samples fire once until rearmed. Polling waits 0.5 seconds between iterations plus camera and network time. Leave enough filament upstream for that delay and the printer's pause behavior. Unknown or byte-identical consecutive frames interrupt the count. Errors disarm detection. In control mode only an active, unpaused print can arm; the filename and state are checked again before requesting a pause. A failed pause is not automatically retried.
+### Mainsail
 
-A jam, a trapped spool end, transparent material, shadows, changing exposure, stale camera feeds or a shifting background can fool or disable detection. A different object can look like filament. This is not a safety device. Reaiming a shared print camera can also prevent other monitoring software from seeing the bed.
+Use the dashboard alongside Mainsail. The optional [navi.json](navi.json) adds a sidebar shortcut on versions supporting [custom navigation](https://docs.mainsail.xyz/features/custom-themes/custom-navigation/). Merge its entry into your theme's .theme/navi.json array; do not overwrite existing links. The URL assumes an active SSH tunnel on the browsing computer. This opens a separate tab, not a native Mainsail panel. Optional [Moonraker Update Manager configuration](moonraker-update.conf) is documented in the installation guide.
 
-## Tests
+## How a pause is decided
 
-Run **python -m unittest -v** for synthetic image, debounce and mocked Moonraker checks. No printer required.
+![Accelerated synthetic runout, showing the three zones clearing in order](docs/runout.gif)
+
+The detector compares 27 cross sections against calibrated width, local brightness and color. The score is the percentage of scan lines matching filament in accepted zones, **not a probability of runout**. Moderate sway and lighting changes are tolerated; conflicting evidence becomes unknown.
+
+| Observed sequence | Action |
+| --- | --- |
+| Three fresh frames with all zones present | Arm detection |
+| Upstream clears, then middle, then three fully clear frames | Record directional runout; in control mode recheck active job and request pause once |
+| Sudden disappearance or missed intermediate stage, six empty frames | Warn only; can be a fast runout or sideways movement |
+| Reversed order, prolonged ambiguity, frozen camera, resolution change or connection error | Disarm; require fresh observations |
+
+Samples target 2 Hz. Partial tip transitions get up to 40 samples per crossing, and the sequence has a 120-second limit after the first cleared zone. Very slow, fast or intermittent feeds can be missed. A stationary or cached camera returning identical pixels for 3 seconds is treated as frozen. A changing timestamp or noise can mask a frozen feed. Printed patterns, reflections, translucent filament, tangles, shifting backgrounds and a strand moving out of view can all cause errors.
+
+**Control is opt-in and supervised.** It requires a single explicit calibrated camera and an active unpaused job. Settings are locked during control. The print filename and elapsed time are checked again before POST; this is not an atomic interlock. A pause is verified by reading printer state, never blindly retried. Check the printer immediately if unconfirmed. No resume, heater, motion or firmware commands.
+
+## Privacy and development
+
+Loopback only by default; no login or TLS. Never expose this service to an untrusted network. Use trusted snapshot and Moonraker endpoints. Calibration parameters live under ~/.local/share/strandwatch by camera URL hash. Up to 120 recent preview frames (about 32 MB limit), 20 cropped frames per clip and the last eight events stay in memory. Restart to clear history. No camera footage is uploaded.
+
+The [GitHub Actions template](docs/tests.yml) is not active. To enable CI, copy it to .github/workflows/tests.yml with a GitHub account authorized to manage workflows. It runs on Python 3.10 and 3.13 with read-only repository permissions.
+
+Run **python -m unittest -v** for synthetic vision, policy, HTTP, replay and mocked pause tests. The synthetic source is [demo.py](demo.py). If reporting a detection problem, include lighting, apparent strand width, direction and zone sequence. Check images for private details before sharing.
