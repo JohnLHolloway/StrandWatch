@@ -1,6 +1,6 @@
 # StrandWatch
 
-[Pi installation](INSTALL.md) · [MIT](LICENSE)
+[Pi installation](INSTALL.md) · [Optional C270 camera bracket](hardware/c270/) · [MIT](LICENSE)
 
 Watch the **end of a filament strand** travel from spool to feeder using a webcam and a local browser dashboard. No printed guide, switches, GPIO, cloud account or trained model. Works with HTTP snapshot feeds and optionally requests a Klipper pause through Moonraker.
 
