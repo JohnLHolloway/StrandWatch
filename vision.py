@@ -95,8 +95,26 @@ def _line(swap, first, end, slope, intercept):
     return point(first) + point(end)
 
 
-def calibrate(image, x, y, reverse=False):
-    """Click on or just beside a loaded strand. Return a JSON-safe reference."""
+def calibrate(image, x, y, reverse=False, region=None):
+    """Fit within an optional [left, top, right, bottom) box, then use frame coordinates."""
+    if region is not None:
+        if (not isinstance(region, list) or len(region) != 4
+                or any(type(i) is not int for i in region)):
+            raise ValueError('Invalid detection box')
+        left, top, right, bottom = region
+        if not (0 <= left <= x < right <= image.width and 0 <= top <= y < bottom <= image.height):
+            raise ValueError('Choose a point inside the detection box')
+        if min(right-left, bottom-top) < 48:
+            raise ValueError('Draw a larger box (minimum 48 pixels per side)')
+        config = calibrate(image.crop(region), x-left, y-top, reverse)
+        config.update(region=region, size=list(image.size))
+        config['line'] = [a+b for a, b in zip(config['line'], [left, top]*2)]
+        # Sampling stays inside the box, but keep the full-frame sideways-exit veto.
+        du, dv = (top, left) if config['swap'] else (left, top)
+        for sample in config['samples']:
+            sample[0] += dv
+            sample[1] += du
+        return config
     if image.mode != 'RGB' or not (0 <= x < image.width and 0 <= y < image.height):
         raise ValueError('Choose a point inside the RGB image')
     traces = [_trace(image, int(x), int(y), False), _trace(image, int(y), int(x), True)]

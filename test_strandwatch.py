@@ -130,10 +130,14 @@ class DashboardTests(unittest.TestCase):
             urlopen(base + '/api/reset', data=b'{}')
         self.assertEqual(error.exception.code, 403)
         headers = {'X-StrandWatch': '1', 'Content-Type': 'application/json'}
-        data = b'{"x":400,"y":225,"frame":1}'
+        data = b'{"x":400,"y":225,"frame":1,"region":[280,55,520,395]}'
         with urlopen(Request(base + '/api/calibrate', data=data, headers=headers)) as response:
             self.assertTrue(json.load(response)['ok'])
-        self.assertTrue(self.watch.config)
+        self.assertEqual(self.watch.status()['config']['region'], [280, 55, 520, 395])
+        restored = Watch('monitor', '', CAMERAS, self.path)
+        self.assertEqual(restored.config['region'], [280, 55, 520, 395])
+        restored.sample(demo.frame(2), 2)
+        self.assertEqual(restored.result['zones'], ['present'] * 3)
         self.watch.sample(demo.frame(1), 1)
         self.watch.record('Test event')
         event = self.watch.status()['events'][0]['id']

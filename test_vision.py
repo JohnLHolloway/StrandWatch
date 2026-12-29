@@ -74,6 +74,36 @@ class VisionTests(unittest.TestCase):
         self.assertEqual(analyze(frame(slope=0.4), config)['zones'],
                          ['unknown', 'present', 'unknown'])
 
+    def test_region_with_clutter_and_progressive_loss(self):
+        scene = Image.new('RGB', (800, 600), 'black')
+        box = [250, 90, 570, 330]
+        scene.paste(frame(), box)
+        config = calibrate(scene, 410, 210, region=box)
+        self.assertEqual(config['size'], [800, 600])
+        self.assertAlmostEqual(config['line'][0], 410, delta=1)
+        for count in range(4):
+            scene.paste(frame(tip=count*80), box)
+            result = analyze(scene, config)
+            self.assertEqual(result['zones'], ['empty']*count + ['present']*(3-count))
+        # A strand outside the selected crop should veto an empty verdict.
+        scene = Image.new('RGB', (800, 600), BG)
+        ImageDraw.Draw(scene).line((190, 0, 190, 599), INK, 6)
+        self.assertEqual(analyze(scene, config)['zones'], ['unknown']*3)
+
+    def test_horizontal_region_reversed(self):
+        scene = Image.new('RGB', (800, 600), 'black')
+        box = [60, 140, 300, 460]
+        scene.paste(frame().transpose(Image.Transpose.TRANSPOSE), box)
+        config = calibrate(scene, 180, 300, True, box)
+        scene.paste(frame(tip=80).transpose(Image.Transpose.TRANSPOSE), box)
+        self.assertEqual(analyze(scene, config)['zones'], ['present', 'present', 'empty'])
+
+    def test_reject_invalid_region(self):
+        for box in ([-1, 0, 300, 200], [10, 0, 321, 160], [0, 0, 90, 90],
+                    [140, 110, 180, 140], [10.1, 0, 250, 180], [1, 2], 'bad'):
+            with self.assertRaises(ValueError):
+                calibrate(frame(), 160, 120, region=box)
+
     def test_poor_calibration(self):
         for image in (frame(tip=240), frame(width=1), frame(color=(180, 190, 200)),
                       frame(width=65), frame(shift=60)):

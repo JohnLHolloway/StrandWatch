@@ -19,7 +19,7 @@ import demo
 from monitor import Guard, discover, pause, printer, snapshot
 from vision import analyze, calibrate
 
-VERSION = '0.4.0-beta.1'
+VERSION = '0.4.0-beta.2'
 HOME = Path.home() / '.local/share/strandwatch'
 
 
@@ -34,6 +34,8 @@ def clipped(image, config):
     pad = max(32, int(config['width'] * 6))
     roi = image.crop((max(0, int(min(x1, x2)) - pad), max(0, int(min(y1, y2)) - pad),
                       min(image.width, int(max(x1, x2)) + pad), min(image.height, int(max(y1, y2)) + pad)))
+    if config.get('region'):
+        roi = image.crop(config['region'])
     roi.thumbnail((360, 360))
     return jpeg(roi)
 
@@ -107,7 +109,8 @@ class Watch:
         with Image.open(io.BytesIO(raw)) as image:
             if not (0 <= x < image.width and 0 <= y < image.height):
                 raise ValueError('Click inside the image')
-            config = calibrate(image.convert('RGB'), x, y, reverse=data.get('reverse') is True)
+            config = calibrate(image.convert('RGB'), x, y, reverse=data.get('reverse') is True,
+                               region=data.get('region'))
         if self.mode != 'demo':
             self.directory.mkdir(mode=0o700, parents=True, exist_ok=True)
             tmp = self.path.with_suffix('.tmp')
@@ -117,7 +120,7 @@ class Watch:
         self.reset('Calibrated — checking strand')
 
     def status(self):
-        config = None if not self.config else {k: self.config[k] for k in ('size', 'line', 'width')}
+        config = None if not self.config else {k: self.config.get(k) for k in ('size', 'line', 'width', 'region')}
         return dict(version=VERSION, mode=self.mode, connected=self.connected, frame=self.number,
                     camera=self.camera, cameras=[dict(id=k, name=v[0]) for k, v in self.cameras.items()],
                     config=config, result=self.result, message=self.message, armed=self.guard.armed,
