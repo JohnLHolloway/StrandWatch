@@ -17,9 +17,9 @@ from PIL import Image
 
 import demo
 from monitor import Guard, discover, pause, printer, snapshot
-from vision import analyze, calibrate
+from vision import analyze, calibrate, learn_box
 
-VERSION = '0.4.0-beta.2'
+VERSION = '0.5.0-beta.1'
 HOME = Path.home() / '.local/share/strandwatch'
 
 
@@ -57,7 +57,7 @@ class Watch:
         path = self.directory / (camera + '.json')
         config = None
         if self.mode == 'demo':
-            config = calibrate(demo.frame(0), 400, 225)
+            config = learn_box(demo.frame(0), [335, 170, 465, 280])
         elif path.exists():
             config = json.loads(path.read_text())
         if self.mode == 'pause' and not config:
@@ -98,19 +98,24 @@ class Watch:
             if self.mode != 'demo':
                 self.path.unlink(missing_ok=True)
             self.config = None
-            self.reset('Choose a point on the filament')
+            self.reset('Draw a box around the filament')
             return
         if action != 'calibrate':
             raise ValueError('Unknown action')
         raw = self.frames.get(data['frame'])
         if not self.connected or raw is None:
             raise ValueError('Frame expired. Freeze a new frame and try again.')
-        x, y = round(data['x']), round(data['y'])
+        # Old clients sent a seed click without specifying a detector.
+        detector = data.get('detector', 'directional' if 'x' in data else 'single')
         with Image.open(io.BytesIO(raw)) as image:
-            if not (0 <= x < image.width and 0 <= y < image.height):
-                raise ValueError('Click inside the image')
-            config = calibrate(image.convert('RGB'), x, y, reverse=data.get('reverse') is True,
-                               region=data.get('region'))
+            if detector == 'single':
+                config = learn_box(image.convert('RGB'), data.get('region'))
+            elif detector == 'directional':
+                x, y = round(data['x']), round(data['y'])
+                config = calibrate(image.convert('RGB'), x, y, reverse=data.get('reverse') is True,
+                                   region=data.get('region'))
+            else:
+                raise ValueError('Unknown detection mode')
         if self.mode != 'demo':
             self.directory.mkdir(mode=0o700, parents=True, exist_ok=True)
             tmp = self.path.with_suffix('.tmp')
@@ -121,7 +126,10 @@ class Watch:
 
     def status(self):
         config = None if not self.config else {k: self.config.get(k) for k in ('size', 'line', 'width', 'region')}
+        if config:
+            config['detector'] = self.config.get('detector', 'directional')
         return dict(version=VERSION, mode=self.mode, connected=self.connected, frame=self.number,
+                    runout=self.guard.confirmed,
                     camera=self.camera, cameras=[dict(id=k, name=v[0]) for k, v in self.cameras.items()],
                     config=config, result=self.result, message=self.message, armed=self.guard.armed,
                     job=self.job, events=[info for info, _ in self.events])
@@ -129,10 +137,17 @@ class Watch:
     def sample(self, image, now, job_info=None):
         digest = hashlib.sha256(image.tobytes()).digest()
         if digest == self.digest:
-            if now - self.last_frame >= 3:
+            self.guard.interrupt()
+            if self.connected and self.config and self.config.get('detector') == 'single':
+                self.message = 'Waiting for a fresh frame'
+            if self.connected and now - self.last_frame >= 3:
                 self.offline('Camera frozen — detection disarmed')
             return None
         self.digest, self.last_frame = digest, now
+        lo, hi = image.convert('L').getextrema()
+        if hi < 16 or lo > 245:
+            self.offline('View too dark — check lighting' if hi < 16 else 'View washed out — check exposure')
+            return None
         self.connected = True
         self.number += 1
         self.frames[self.number] = jpeg(image)
@@ -140,7 +155,7 @@ class Watch:
                (sum(map(len, self.frames.values())) > 32_000_000 and len(self.frames) > 1)):
             del self.frames[next(iter(self.frames))]
         if not self.config:
-            self.message = 'Choose a point on the filament'
+            self.message = 'Draw a box around the filament'
             return None
         if list(image.size) != list(self.config['size']):
             if not self.message.startswith('Resolution changed'):
@@ -175,6 +190,20 @@ class Watch:
                          'uncertain': 'Unclear view — detection disarmed'}[event])
         elif not job:
             self.message = 'Waiting for an active print'
+        elif self.config.get('detector') == 'single':
+            state = self.result['zones'][0]
+            if self.guard.confirmed:
+                self.message = 'Runout detected — check filament'
+            elif state == 'unknown':
+                self.message = 'Check lighting, focus and obstructions'
+            elif self.guard.empty_since is not None:
+                self.message = f'Confirming absence · {now-self.guard.empty_since:.1f} / 3 s'
+            elif state == 'partial':
+                self.message = 'Part of the strand is still visible'
+            elif self.guard.armed:
+                self.message = 'Watching for 3 seconds of clear absence'
+            else:
+                self.message = 'Waiting for a clear view of loaded filament'
         elif self.guard.armed:
             self.message = 'Following filament tip' if self.guard.phase else 'Watching filament'
         else:
@@ -289,13 +318,13 @@ class Handler(BaseHTTPRequestHandler):
 
 
 def main():
-    parser = argparse.ArgumentParser(description='Local three-zone filament monitor')
+    parser = argparse.ArgumentParser(description='Local webcam filament monitor')
     parser.add_argument('mode', choices=['serve', 'demo'])
     parser.add_argument('--host', default='127.0.0.1')
     parser.add_argument('--port', type=int, default=8787)
     parser.add_argument('--camera', action='append', help='HTTP(S) snapshot URL; repeat to add cameras')
     parser.add_argument('--moonraker', default='http://127.0.0.1:7125')
-    parser.add_argument('--pause', action='store_true', help='allow verified directional runout to request PAUSE')
+    parser.add_argument('--pause', action='store_true', help='allow confirmed runout to request PAUSE')
     args = parser.parse_args()
     if args.pause and (args.mode == 'demo' or len(args.camera or []) != 1):
         parser.error('--pause requires serve and one explicit, calibrated --camera')

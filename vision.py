@@ -203,10 +203,98 @@ def _outside(pixels, swap, v, u, r, across, width, ref, color):
     return False
 
 
+def learn_box(image, region):
+    """Learn a single crossing without a seed click or an empty reference."""
+    if (not isinstance(region, list) or len(region) != 4 or
+            any(type(i) is not int for i in region)):
+        raise ValueError('Draw a box around one loaded strand')
+    left, top, right, bottom = region
+    if not (0 <= left < right <= image.width and 0 <= top < bottom <= image.height):
+        raise ValueError('Keep the box inside the frame')
+    if min(right-left, bottom-top) < 48:
+        raise ValueError('Draw a larger box (minimum 48 pixels per side)')
+    pixels = image.load()
+    candidates = []
+    for swap in (False, True):
+        u0, v0, u1, v1 = (top, left, bottom, right) if swap else region
+        samples, centers, widths, colors = [], [], [], []
+        for i in range(13):
+            v = v0 + (v1-v0)* (i+2)//17
+            row = _row(pixels, swap, v, u0, u1)
+            bg = _rgb(row)
+            runs = [(a,b) for a,b in _runs(row, bg, 32) if b-a >= 2]
+            if len(runs) != 1:
+                break
+            a, b = runs[0]
+            width = b-a
+            if width < 3 or min(a, len(row)-b) < width or width > len(row)/4:
+                break
+            color = _rgb(row[a+width//4:b-width//4])
+            if _distance(bg, color) < 48 or max(bg) < 22 or min(bg) > 247:
+                break
+            centers.append((v, u0+(a+b-1)/2))
+            samples.append([v, bg])
+            widths.append(width)
+            colors.append(color)
+        if len(samples) != 13:
+            continue
+        slope, intercept = _fit(centers)
+        width = median(widths)
+        if (abs(slope) > 1.1 or any(abs(u-slope*v-intercept) > max(3, width)
+                                   for v, u in centers)):
+            continue
+        config = dict(detector='single', region=region, size=list(image.size), swap=swap,
+                      samples=samples, color=_rgb(colors), band=width,
+                      width=width/hypot(1,slope), line=_line(swap,v0,v1-1,slope,intercept))
+        if _single(image, config)['zones'] == ['present']:
+            candidates.append((abs(slope), config))
+    if not candidates:
+        raise ValueError('Box one clear strand with plain, well-lit space on both sides. Avoid hardware and shadows.')
+    return min(candidates, key=lambda item: item[0])[1]
+
+
+def _single(image, config):
+    """One presence verdict. Mixed matching and clear rows can be a passing tip."""
+    swap, width = config['swap'], config['band']
+    l, t, r, b = config['region']
+    start, stop, across = (t, b, image.height) if swap else (l, r, image.width)
+    pixels = image.load()
+    matches = clear = 0
+    for v, ref in config['samples']:
+        row = _row(pixels, swap, v, start, stop)
+        bg = _rgb(row)
+        gain = (sum(bg)+30)/(sum(ref)+30)
+        # Empty needs a close match to the visible background, not just lack of a strand.
+        if max(bg) < 20 or min(bg) > 247 or not 0.7 <= gain <= 1.35:
+            continue
+        offset = _measure(row, ref, config['color'], width)
+        if offset == '?':
+            continue
+        if offset is not None:
+            matches += 1
+        elif _distance(bg, ref) <= 18:
+            target = [gain*c for c in config['color']]
+            if not _outside(pixels, swap, v, (start+stop)//2, (stop-start)//2,
+                            across, width, bg, target):
+                clear += 1
+    # Do not count one uncertain row as evidence of an empty box.
+    if clear == len(config['samples']):
+        state = 'empty'
+    elif matches >= 11:
+        state = 'present'
+    elif matches and matches + clear >= 12:
+        state = 'partial'
+    else:
+        state = 'unknown'
+    return dict(zones=[state], score=round(100*matches/len(config['samples'])))
+
+
 def analyze(image, config):
-    """Return three ordered votes, percent matching scans and the current line."""
+    """Report one presence vote or legacy directional zones in full-frame coordinates."""
     if image.mode != 'RGB' or list(image.size) != config['size']:
         raise ValueError('Image format or resolution changed; recalibrate')
+    if config.get('detector') == 'single':
+        return _single(image, config)
     pixels, swap, width = image.load(), config['swap'], config['band']
     samples = config['samples']
     across = image.height if swap else image.width

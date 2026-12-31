@@ -2,11 +2,11 @@
 
 [Pi installation](INSTALL.md) · [Optional C270 camera bracket](hardware/c270/) · [MIT](LICENSE)
 
-Watch the **end of a filament strand** travel from spool to feeder using a webcam and a local browser dashboard. No printed guide, switches, GPIO, cloud account or trained model. Works with HTTP snapshot feeds and optionally requests a Klipper pause through Moonraker.
+Draw one box around loaded filament. StrandWatch learns the strand and watches for three seconds of clear absence using a webcam and a local browser dashboard. No printed guide, switches, GPIO, cloud account or trained model. Works with HTTP snapshot feeds and optionally requests a Klipper pause through Moonraker.
 
 **Experimental beta.** Monitor-only by default. Tested with simulated camera frames and mocked printer responses, not validated on a physical print. This is not jam detection or a safety device.
 
-![The StrandWatch dashboard tracking a synthetic blue filament in three zones](docs/dashboard.png)
+![Single-box monitor with synthetic filament](docs/single-box.png)
 
 ## Try the demo without a printer
 
@@ -21,7 +21,7 @@ python -m pip install -r requirements.txt
 python strandwatch.py demo
 ~~~
 
-Open **[127.0.0.1:8787](http://127.0.0.1:8787/)**. A simulated runout repeats about every 44 seconds. Open an event to replay it. Calibrate on the blue strand while all three zones are full. Demo mode never contacts a camera or printer. Ctrl+C stops it.
+Open **[127.0.0.1:8787](http://127.0.0.1:8787/)**. A simulated runout repeats about every 44 seconds. Open an event to replay it. To try calibration, wait until the blue strand is present, choose Calibrate, drag a box around it and save. Demo mode never contacts a camera or printer. Ctrl+C stops it.
 
 ## Use a real camera
 
@@ -33,9 +33,9 @@ python strandwatch.py serve --camera 'http://127.0.0.1/webcam/?action=snapshot'
 
 Repeat **--camera** for a selector. Only one feed is analyzed at a time. Use an HTTP(S) still image, not an MJPEG stream. The default Moonraker address is http://127.0.0.1:7125. Relative snapshot paths resolve against the host's standard web port. Supply URLs explicitly for external cameras, unusual ports or proxies. No redirects or credential support.
 
-1. **Aim upstream.** Frame a long, straight stretch of opaque filament against a plain, still background. Aim for at least 4 pixels across the strand, with clear space on either side. Leave enough strand after the last zone for detection, network delay and parking. Check the full travel of a rising feeder. Reaiming a shared webcam can disrupt print monitoring.
-2. **Calibrate with filament loaded.** Freeze the view, click the strand near its middle and save. If the spool or hardware gets in the way, choose **Draw detection box**, drag around the clear stretch, then tap the strand inside the box. Leave room for sideways sway and plain background on both sides. The box limits calibration and event crops; a matching strand elsewhere can still veto a false empty reading. **Use full frame** removes the box on the next save. StrandWatch estimates its width, angle, color and nearby background. Zone 1 must be nearest the spool, zone 3 nearest the feeder. Reverse the order if necessary. Recalibrate after changing material, camera position, focus or lighting.
-3. **Test while idle.** Pass a loose end slowly through all zones toward the feeder. Expect “would pause” and a replay. Try sway, different light and a blocked lens. Do not pull on loaded filament, touch a moving printer or rely on the demo's score for real-world performance.
+1. **Aim upstream.** Frame a short, straight stretch of opaque filament against a plain, still background. Aim for at least 4 pixels across the strand, with clear space on either side. Leave enough strand below the box for the three-second delay, camera latency and parking. Check the full travel of a rising feeder. Reaiming a shared webcam can disrupt print monitoring.
+2. **Calibrate with filament loaded.** Choose Calibrate, draw a box over a short stretch of strand and select **Save box**. No empty reference, seed point or direction is needed. Include one crossing against a plain, evenly lit background with clear space on both sides. Keep the spool, guide and lead screw outside the box. Allow room for normal sway. Minimum size: 48 × 48 camera pixels. If already calibrated, choose Redraw box to change it. Recalibrate after moving the camera or changing material or lighting.
+3. **Test while idle.** Use a loose sample to calibrate. Once armed, pull the end out of the box and leave the background clear for at least three seconds. Expect “would pause” and a replay. Try sway, different light and a blocked lens. Do not pull on loaded filament, touch a moving printer or rely on the demo's score for real-world performance.
 4. **Observe a supervised print** in monitor mode. Enable browser notifications if supported; the tab must remain open. Confirm the strand stays visible across the whole print. Verify your PAUSE macro independently before considering the [explicit control option](INSTALL.md#camera-and-pause-options).
 
 The original preview/empty/watch prototype has been superseded. Old rectangle calibrations are not imported. Stop any old watcher before starting this version.
@@ -44,7 +44,15 @@ The original preview/empty/watch prototype has been superseded. Old rectangle ca
 
 Use the dashboard alongside Mainsail. The optional [navi.json](navi.json) adds a sidebar shortcut on versions supporting [custom navigation](https://docs.mainsail.xyz/features/custom-themes/custom-navigation/). Merge its entry into your theme's .theme/navi.json array; do not overwrite existing links. The URL assumes an active SSH tunnel on the browsing computer. This opens a separate tab, not a native Mainsail panel. Optional [Moonraker Update Manager configuration](moonraker-update.conf) is documented in the installation guide.
 
-## How a pause is decided
+## Single box (default)
+
+The camera must see a loaded strand in three fresh frames before arming. StrandWatch samples the box for matching width, color and background. Partial coverage interrupts the timer. The box must match the empty background on every scan for three continuous seconds of fresh frames to fire one event. A duplicate frame restarts the count. A gap over 1.5 seconds, uncertain view or lighting fault disarms it. A visible matching strand outside the box can veto an empty vote. Re-arm by showing loaded filament again.
+
+A camera cannot tell a strand that leaves the entire image from true runout. An obstruction matching the background can also cause a false positive. Check lighting and sway before enabling control. Very dark or washed-out feeds are rejected, including during calibration. A frozen feed can mask runout. Keep supervising.
+
+## Advanced · Three zones
+
+Existing three-zone calibration files keep their original policy. Select **Advanced · Three zones** in Calibrate to use it on a new camera. Optionally draw a region, click the strand, and reverse if the strand feeds up or left. The order below applies only to this method.
 
 ![Accelerated synthetic runout, showing the three zones clearing in order](docs/runout.gif)
 

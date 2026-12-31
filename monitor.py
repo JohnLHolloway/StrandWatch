@@ -65,8 +65,48 @@ class Guard:
         self.good = self.missing = self.uncertain = 0
         self.phase = 0
         self.last = self.started = None
+        self.empty_since = None
+        self.confirmed = False
+
+    def interrupt(self):
+        # A duplicate is not fresh evidence, even before the camera timeout.
+        self.empty_since = None
+        self.good = self.missing = 0
+
+    def single(self, job, state, now):
+        if not job or self.job != job or (self.last is not None and now-self.last > 1.5):
+            self.__init__()
+        self.job, self.last = job, now
+        if not job:
+            return None
+        if state == 'present':
+            self.empty_since = None
+            self.confirmed = False
+            self.good += 1
+            if self.good >= 3:
+                self.armed = True
+            return None
+        self.good = 0
+        if state == 'partial':
+            self.empty_since = None
+            return None
+        if state != 'empty':
+            previous = self.armed
+            self.__init__()
+            return 'uncertain' if previous else None
+        if not self.armed:
+            return None
+        if self.empty_since is None:
+            self.empty_since = now
+        if now - self.empty_since >= 3:
+            self.__init__()
+            self.job, self.last, self.confirmed = job, now, True
+            return 'runout'
+        return None
 
     def update(self, job, zones, now):
+        if len(zones) == 1:
+            return self.single(job, zones[0], now)
         if not job or job != self.job or (self.last is not None and now - self.last > 3):
             self.__init__()
         self.job, self.last = job, now

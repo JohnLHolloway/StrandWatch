@@ -30,15 +30,15 @@
 <div class="bar row apart"><h2><svg aria-hidden="true"><use href="#cam"/></svg>Camera</h2><select id="camera" aria-label="Select camera" disabled><option>Loading…</option></select></div>
 <div class="stage" id="stage"><img id="photo" alt="Camera view of the filament path" hidden><canvas id="overlay" aria-label="Detection zones from spool to feeder"></canvas><span id="placeholder">Waiting for camera…</span><span id="feedState" hidden>LIVE</span><span id="resolution" hidden></span></div>
 <div id="fault" class="red" role="alert" hidden></div>
-<div class="actions row apart" id="normalControls"><label><input type="checkbox" id="showZones" checked>Show zones</label><div class="row"><button class="plain" id="reset" disabled>Reset</button><button class="primary" id="freeze" disabled><svg aria-hidden="true"><use href="#target"/></svg>Calibrate</button></div></div>
-<div class="actions" id="editControls" hidden><div class="regiontools"><button id="area" aria-pressed="false">Draw detection box</button><button class="plain" id="full" hidden>Use full frame</button><small id="areaSize"></small></div><p id="guide"></p><div class="row apart"><label><input type="checkbox" id="reverse">Reverse direction</label><div class="row"><button class="plain" id="cancel">Cancel</button><button id="again">Refreeze</button><button id="save" class="primary" disabled>Save calibration</button></div></div></div>
+<div class="actions row apart" id="normalControls"><label><input type="checkbox" id="showZones" checked>Show detection area</label><div class="row"><button class="plain" id="reset" disabled>Reset</button><button class="primary" id="freeze" disabled><svg aria-hidden="true"><use href="#target"/></svg>Calibrate</button></div></div>
+<div class="actions" id="editControls" hidden><div class="regiontools"><select id="detector" aria-label="Detection mode"><option value="single">Single box</option><option value="directional">Advanced · Three zones</option></select><button id="area" aria-pressed="false">Draw detection box</button><button class="plain" id="full" hidden>Use full frame</button><small id="areaSize"></small></div><p id="guide"></p><div class="row apart"><label id="direction"><input type="checkbox" id="reverse">Reverse direction</label><div class="row"><button class="plain" id="cancel">Cancel</button><button id="again">Refreeze</button><button id="save" class="primary" disabled>Save calibration</button></div></div></div>
 </section>
 <section class="card side">
 <div class="row apart"><h2><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12h5l3-9 4 18 3-9h5"/></svg>Detection</h2><span id="armed" class="pill">Waiting</span></div>
 <div><p id="summary" aria-live="polite">Checking feed…</p><p class="muted" id="message"></p></div>
-<div class="meters"><div class="row apart"><span class="caption">Detection score</span><b id="score">—</b></div><div class="meter"><div id="fill" style="width:0"></div></div></div>
-<div class="zones"><div class="zone"><span class="num">1</span>Upstream<span class="pill">—</span></div><div class="zone"><span class="num">2</span>Middle<span class="pill">—</span></div><div class="zone"><span class="num">3</span>Downstream<span class="pill">—</span></div></div>
-<div class="health"><div class="row apart"><span>Camera</span><b id="connection">Connecting</b></div><div class="row apart"><span>Calibration</span><b id="calibration">—</b></div><div class="row apart" id="jobRow" hidden><span>Print</span><b id="job"></b></div></div></section>
+<div class="meters" hidden><div class="row apart"><span class="caption">Detection score</span><b id="score">—</b></div><div class="meter"><div id="fill" style="width:0"></div></div></div>
+<div class="zones" hidden><div class="zone"><span class="num">1</span>Upstream<span class="pill">—</span></div><div class="zone"><span class="num">2</span>Middle<span class="pill">—</span></div><div class="zone"><span class="num">3</span>Downstream<span class="pill">—</span></div></div>
+<div class="health"><div class="row apart"><span>Detection</span><b id="method">Single box</b></div><div class="row apart"><span>Camera</span><b id="connection">Connecting</b></div><div class="row apart"><span>Calibration</span><b id="calibration">—</b></div><div class="row apart" id="jobRow" hidden><span>Print</span><b id="job"></b></div></div></section>
 </div>
 <section class="card" id="history"><div class="bar row apart"><h2><svg aria-hidden="true"><use href="#clock"/></svg>Event history</h2><span id="eventCount"></span></div><div id="events"></div><p class="row" id="quiet">No events yet. Captured clips will appear here.</p></section>
 <footer class="row apart"><span>Keep supervising your printer. Detection can miss a runout.</span><span id="version">StrandWatch</span></footer>
@@ -68,13 +68,19 @@ function controls() {
   $('camera').disabled = !editable || frozen || statusData.cameras.length < 2;
   $('reset').disabled = !editable || !statusData.config;
   $('freeze').disabled = !editable || !connected || !current || imageFailed;
-  $('save').disabled = !editable || !connected || !point || expired || loading || drawing;
+  const single=$('detector').value==='single';
+  $('detector').disabled=!editable || loading || expired;
+  $('direction').hidden=single;
+  $('area').hidden=single && !region;
+  $('save').textContent=single?'Save box':'Save calibration';
+  $('save').disabled = !editable || !connected || !(single?region:point) || expired || loading || drawing;
   $('area').disabled = $('full').disabled = !editable || loading || expired;
   $('area').setAttribute('aria-pressed',String(drawing));
   $('area').textContent = drawing ? 'Cancel drawing' : region ? 'Redraw box' : 'Draw detection box';
-  $('full').hidden = !region;
-  $('areaSize').textContent = region ? (region[2]-region[0])+' × '+(region[3]-region[1])+' px' : 'Full frame';
-  $('guide').textContent = drawing ? 'Drag around a clear stretch of strand. Leave plain background on both sides.' :
+  $('full').hidden = single || !region;
+  $('areaSize').textContent = region ? (region[2]-region[0])+' × '+(region[3]-region[1])+' px' : single ? 'Drag to select' : 'Full frame';
+  $('guide').textContent = drawing ? 'Drag a box across one short stretch of loaded filament. Leave clear space on both sides.' :
+    single ? 'Save the box to learn the strand. No direction or center point needed.' :
     'Tap the filament '+(region?'inside the box':'or draw a box to exclude clutter')+'. Reverse direction if it feeds up or left.';
   $('again').disabled = !editable || !connected || loading;
   $('reverse').disabled = $('cancel').disabled = busy;
@@ -85,7 +91,7 @@ function controls() {
   $('feedState').textContent = frozen ? 'FROZEN' : statusData?.mode === 'demo' ? 'DEMO' : 'LIVE';
   $('photo').hidden = $('resolution').hidden = $('feedState').hidden = !current;
   $('placeholder').hidden = !!current;
-  $('placeholder').textContent = offline ? 'Server unavailable · reconnecting…' : imageFailed ? 'Preview unavailable · retrying…' : statusData && !connected ? 'Camera offline' : 'Waiting for camera…';
+  $('placeholder').textContent = offline ? 'Server unavailable · reconnecting…' : imageFailed ? 'Preview unavailable · retrying…' : statusData && !connected ? statusData.message : 'Waiting for camera…';
   canvas.tabIndex = frozen ? 0 : -1;
   canvas.setAttribute('aria-label',frozen ? 'Select filament with pointer or arrow keys. Hold Shift for larger steps.' : 'Detection zones from spool to feeder');
 }
@@ -111,9 +117,14 @@ function render(s) {
     if (!busy) $('camera').value = s.camera;
   }
   badge($('armed'), !ok ? 'Offline' : s.armed ? 'Armed' : 'Disarmed', !ok ? 'red' : s.armed ? 'green' : '');
-  const summary = offline ? 'Server offline' : !ok ? 'Camera offline' : !s.config ? 'Set up detection' : !result ? 'Waiting for data' :
+  const single=s?.config?.detector!=='directional';
+  document.querySelector('.zones').hidden=document.querySelector('.meters').hidden=single;
+  $('method').textContent=single?'Single box':'Three zones';
+  const summary = offline ? 'Server offline' : !ok ? 'Unable to detect' : !s.config ? 'Set up detection' : !result ? 'Waiting for data' :
+    single ? s.runout ? 'Runout detected' : zones[0]==='present' ? 'Filament present' : zones[0]==='partial' ? 'Strand partly visible' : zones[0]==='empty' ? 'No filament visible' : 'Unable to detect' :
     zones.every(z => z === 'present') ? 'Filament present' : zones.every(z => z === 'empty') ? 'No filament visible' :
     zones.includes('unknown') ? 'Unclear view' : 'Partial coverage';
+  $('summary').style.color=!ok || zones.includes('unknown')?'#946000':s.runout?'#b62727':zones.length && zones.every(z=>z==='present')?'var(--green)':'inherit';
   if ($('summary').textContent !== summary) $('summary').textContent = summary;
   $('message').textContent = offline ? 'Reconnecting to StrandWatch…' : s.message;
   $('score').textContent = result ? result.score + ' / 100' : '—';
@@ -152,11 +163,13 @@ function draw() {
   if (box) {
     const [l,t,r,b]=box, x=left+l*k, y=top+t*k;
     ctx.beginPath();ctx.rect(left,top,iw*k,ih*k);ctx.rect(x,y,(r-l)*k,(b-t)*k);
-    ctx.fillStyle='rgba(6,18,32,.49)';ctx.fill('evenodd');
-    ctx.lineWidth=2;ctx.strokeStyle='#80f5df';ctx.strokeRect(x,y,(r-l)*k,(b-t)*k);
+    ctx.fillStyle=frozen?'rgba(6,18,32,.49)':'rgba(6,18,32,.18)';ctx.fill('evenodd');
+    const vote=current.result?.zones[0];
+    ctx.lineWidth=3;ctx.strokeStyle=frozen?'#80f5df':current.runout?'#ff7466':vote==='present'?'#55f0b9':'#ffd35b';
+    ctx.strokeRect(x,y,(r-l)*k,(b-t)*k);
   }
   if (frozen) {
-    if (!point || drawing) return;
+    if (!point || drawing || $('detector').value==='single') return;
     const x=left+(point.x+.5)*k, y=top+(point.y+.5)*k;
     for (const [color,weight] of [['#123',4],['white',2]]) {
       ctx.strokeStyle=color;ctx.lineWidth=weight;
@@ -167,7 +180,7 @@ function draw() {
     return;
   }
   const {config,result} = current;
-  if (!$('showZones').checked || !config || config.size[0]!==iw || config.size[1]!==ih) return;
+  if (!$('showZones').checked || !config || config.detector==='single' || config.size[0]!==iw || config.size[1]!==ih) return;
   const [a,b,c,e] = result?.line || config.line;
   const dx=(c-a)*k, dy=(e-b)*k, length=Math.hypot(dx,dy);
   if (!length) return;
@@ -225,11 +238,12 @@ function fail(message) {
 function beginCalibration() {
   if (!canEdit() || !current) return;
   if (!frozen) {
+    $('detector').value=current.config?.detector || 'single';
     const line=current.config?.line;
     $('reverse').checked=!!line && (Math.abs(line[2]-line[0])>Math.abs(line[3]-line[1]) ? line[2]<line[0] : line[3]<line[1]);
     region=current.config?.region || null;
   }
-  drawing=false;anchor=drag=null;
+  drawing=$('detector').value==='single' && !region;anchor=drag=null;
   frozen=true;point=null;expired=false;$('fault').hidden=true;
   controls();draw();canvas.focus({preventScroll:true});
 }
@@ -239,13 +253,17 @@ function cancelCalibration() {
   controls();draw();
 }
 function pick(x,y) {
-  if (!frozen || busy || expired || drawing) return;
+  if (!frozen || busy || expired || drawing || $('detector').value==='single') return;
   if (region && (x<region[0] || y<region[1] || x>=region[2] || y>=region[3])) {
     point=null;controls();draw();fail('Pick a point inside the detection box.');return;
   }
   point={x,y};$('resolution').textContent=x+', '+y+' px';
   $('fault').hidden=true;controls();draw();
 }
+$('detector').onchange=()=>{
+  drawing=$('detector').value==='single' && !region;
+  anchor=drag=point=null;$('fault').hidden=true;controls();draw();
+};
 $('area').onclick=()=>{
   drawing=!drawing;anchor=drag=point=null;$('fault').hidden=true;controls();draw();
 };
@@ -288,7 +306,7 @@ canvas.onkeydown = event => {
 $('freeze').onclick=beginCalibration;
 $('again').onclick=()=>loadFrame(true);
 $('cancel').onclick=()=>{cancelCalibration();loadFrame();};
-$('save').onclick=()=>post('calibrate',{...point,region,reverse:$('reverse').checked,frame:current.frame});
+$('save').onclick=()=>post('calibrate',{...point,detector:$('detector').value,region,reverse:$('reverse').checked,frame:current.frame});
 $('reset').onclick=()=>{if(confirm('Remove calibration for this camera? Detection will stop until you calibrate again.')) post('reset',{});};
 $('camera').onchange=()=>post('camera',{id:$('camera').value});
 let lastEvents, clip, timer;
@@ -375,7 +393,7 @@ async function poll() {
     if (prior) {
       if (!offline && prior.connected && !s.connected && prior.camera===s.camera) notify(s.message || 'Camera disconnected');
       for (const event of s.events) {
-        if (/runout|strand lost|check filament|unavailable|disconnect|camera frozen|camera or printer delayed/i.test(event.message) &&
+        if (/runout|strand lost|check filament|unclear view|unavailable|disconnect|camera frozen|camera or printer delayed/i.test(event.message) &&
             !prior.events.some(old=>old.id===event.id) && (s.connected || /runout/i.test(event.message))) notify(event.message);
       }
       if (prior.camera!==s.camera || prior.mode!==s.mode || s.frame<prior.frame) {
