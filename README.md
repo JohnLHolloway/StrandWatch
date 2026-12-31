@@ -46,7 +46,7 @@ Use the dashboard alongside Mainsail. The optional [navi.json](navi.json) adds a
 
 ## Single box (default)
 
-The camera must see a loaded strand in three fresh frames before arming. StrandWatch samples the box for matching width, color and background. Partial coverage interrupts the timer. The box must match the empty background on every scan for three continuous seconds of fresh frames to fire one event. A duplicate frame restarts the count. A gap over 1.5 seconds, uncertain view or lighting fault disarms it. A visible matching strand outside the box can veto an empty vote. Re-arm by showing loaded filament again.
+The camera must see a loaded strand in three fresh frames before arming. StrandWatch samples the box for matching width, color and background. Partial coverage interrupts the timer. The box must match the empty background on every scan for three continuous seconds of fresh frames to fire one event. A duplicate frame restarts the count. A gap over 1.5 seconds, uncertain view or lighting fault disarms it. A new matching strand outside the box can veto an empty vote. Calibration remembers where similar edges already existed outside the box, so a stationary spool rim need not block detection. A strand crossing those edges can be missed; recalibrate when the spool or camera moves. Re-arm by showing loaded filament again.
 
 A camera cannot tell a strand that leaves the entire image from true runout. An obstruction matching the background can also cause a false positive. Check lighting and sway before enabling control. Very dark or washed-out feeds are rejected, including during calibration. A frozen feed can mask runout. Keep supervising.
 

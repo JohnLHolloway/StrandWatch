@@ -31,6 +31,17 @@ class SingleBoxTests(unittest.TestCase):
         self.assertEqual(self.state(frame(color='red')), 'unknown')
         self.assertEqual(self.state(frame(width=31)), 'unknown')
 
+    def test_fixed_spool_edge_does_not_veto_loss_but_sway_still_does(self):
+        def scene(**kwargs):
+            image = frame(**kwargs)
+            ImageDraw.Draw(image).rectangle((270, 0, 277, 239), fill=INK)
+            return image
+        config = json.loads(json.dumps(learn_box(scene(), BOX)))
+        self.assertEqual(analyze(scene(tip=240), config)['zones'], ['empty'])
+        self.assertEqual(analyze(scene(shift=87), config)['zones'], ['unknown'])
+        self.assertEqual(analyze(scene(shift=-82), config)['zones'], ['unknown'])
+        self.assertEqual(analyze(scene(), config)['zones'], ['present'])
+
     def test_horizontal_and_diagonal(self):
         for angle in (-0.4, 0.4):
             horizontal = frame(slope=angle).transpose(Image.Transpose.TRANSPOSE)

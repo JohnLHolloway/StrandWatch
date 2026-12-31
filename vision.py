@@ -191,7 +191,7 @@ def _measure(row, ref, color, width):
     return (a+b-len(row))/2
 
 
-def _outside(pixels, swap, v, u, r, across, width, ref, color):
+def _outside(pixels, swap, v, u, r, across, width, ref, color, fixed=()):
     # Look beyond the tracking corridor before voting empty. A matching band
     # elsewhere might be the same strand swaying sideways, not a passing tip.
     margin = round(width*2)
@@ -199,8 +199,23 @@ def _outside(pixels, swap, v, u, r, across, width, ref, color):
         row = _row(pixels, swap, v, start, stop)
         for a, b in _runs(row, ref, 40):
             if 0.6*width <= b-a <= 1.7*width and _distance(_rgb(row[a:b]), color) < 55:
-                return True
+                # Only a NEW strand-like band is evidence of lateral motion.
+                # Spool edges can flicker across the run-width threshold.
+                mid = start + (a+b)//2
+                if not any(lo <= mid < hi for lo, hi in fixed):
+                    return True
     return False
+
+
+def _fixed_edges(pixels, swap, v, start, stop, across, ref, color):
+    """Keep intervals, not images, of existing off-box lookalikes."""
+    fixed = []
+    for origin, end in ((0, start), (stop, across)):
+        row = _row(pixels, swap, v, origin, end)
+        for a, b in _runs(row, ref, 32):
+            if b-a >= 2 and _distance(_rgb(row[a:b]), color) < 55:
+                fixed.append([origin+a, origin+b])
+    return fixed
 
 
 def learn_box(image, region):
@@ -247,6 +262,9 @@ def learn_box(image, region):
                       samples=samples, color=_rgb(colors), band=width,
                       width=width/hypot(1,slope), line=_line(swap,v0,v1-1,slope,intercept))
         if _single(image, config)['zones'] == ['present']:
+            across = image.height if swap else image.width
+            config['fixed_edges'] = [_fixed_edges(pixels, swap, v, u0, u1, across, bg,
+                                                  config['color']) for v, bg in samples]
             candidates.append((abs(slope), config))
     if not candidates:
         raise ValueError('Box one clear strand with plain, well-lit space on both sides. Avoid hardware and shadows.')
@@ -260,7 +278,8 @@ def _single(image, config):
     start, stop, across = (t, b, image.height) if swap else (l, r, image.width)
     pixels = image.load()
     matches = clear = 0
-    for v, ref in config['samples']:
+    fixed = config.get('fixed_edges')
+    for index, (v, ref) in enumerate(config['samples']):
         row = _row(pixels, swap, v, start, stop)
         bg = _rgb(row)
         gain = (sum(bg)+30)/(sum(ref)+30)
@@ -275,7 +294,7 @@ def _single(image, config):
         elif _distance(bg, ref) <= 18:
             target = [gain*c for c in config['color']]
             if not _outside(pixels, swap, v, (start+stop)//2, (stop-start)//2,
-                            across, width, bg, target):
+                            across, width, bg, target, fixed[index] if fixed else ()):
                 clear += 1
     # Do not count one uncertain row as evidence of an empty box.
     if clear == len(config['samples']):
