@@ -1,6 +1,6 @@
 # StrandWatch
 
-[Pi installation](INSTALL.md) · [Optional C270 camera bracket](hardware/c270/) · [MIT](LICENSE)
+[Pi installation](INSTALL.md) · [Native Klipper sensor](klipper/README.md) · [Optional C270 camera bracket](hardware/c270/) · [MIT](LICENSE)
 
 Draw one box around loaded filament. StrandWatch learns the strand and watches for three seconds of clear absence using a webcam and a local browser dashboard. No printed guide, switches, GPIO, cloud account or trained model. Works with HTTP snapshot feeds and optionally requests a Klipper pause through Moonraker.
 
@@ -67,7 +67,9 @@ The detector compares 27 cross sections against calibrated width, local brightne
 
 Samples target 2 Hz. Partial tip transitions get up to 40 samples per crossing, and the sequence has a 120-second limit after the first cleared zone. Very slow, fast or intermittent feeds can be missed. A stationary or cached camera returning identical pixels for 3 seconds is treated as frozen. A changing timestamp or noise can mask a frozen feed. Printed patterns, reflections, translucent filament, tangles, shifting backgrounds and a strand moving out of view can all cause errors.
 
-**Control is opt-in and supervised.** It requires a single explicit calibrated camera and an active unpaused job. Settings are locked during control. The print filename and elapsed time are checked again before POST; this is not an atomic interlock. A pause is verified by reading printer state, never blindly retried. Check the printer immediately if unconfirmed. No resume, heater, motion or firmware commands.
+**The optional [Klipper sensor](klipper/README.md)** adds a native Mainsail toggle, print-scoped arming and local alerts. In this mode only the extension can issue PAUSE; do not combine it with Moonraker control.
+
+**Standalone Moonraker control is opt-in and supervised.** It requires a single explicit calibrated camera and an active unpaused job. Settings are locked during control. The print filename and elapsed time are checked again before POST; this is not an atomic interlock. A pause is verified by reading printer state, never blindly retried. Check the printer immediately if unconfirmed. No resume, heater, motion or firmware commands.
 
 ## Privacy and development
 

@@ -16,10 +16,20 @@ from urllib.parse import parse_qs, urlsplit
 from PIL import Image
 
 import demo
-from monitor import Guard, discover, pause, printer, snapshot
+from monitor import Guard, discover, pause, printer, snapshot, request
 from vision import analyze, calibrate, learn_box
 
-VERSION = '0.5.0-beta.1'
+VERSION = '0.6.0-beta.1'
+SENSOR = 'filament_switch_sensor StrandWatch'
+
+
+def sensor_status(base):
+    url = base + '/printer/objects/query?filament_switch_sensor%20StrandWatch&print_stats=state,filename&webhooks=state'
+    status = json.loads(request(url))['result']['status']
+    if status['webhooks']['state'] != 'ready':
+        return None, None
+    stats = status['print_stats']
+    return status[SENSOR], stats['filename'] if stats['state'] in ('printing', 'paused') else None
 HOME = Path.home() / '.local/share/strandwatch'
 
 
@@ -49,6 +59,9 @@ class Watch:
         self.frames = {}
         self.number = self.generation = 0
         self.camera = None
+        self.sensor = self.sensor_path = None
+        self.sensor_pause = False
+        self.source = secrets.token_hex(8)
         self.select(next(iter(cameras)))
 
     def select(self, camera):
@@ -60,6 +73,8 @@ class Watch:
             config = learn_box(demo.frame(0), [335, 170, 465, 280])
         elif path.exists():
             config = json.loads(path.read_text())
+        if self.mode == 'sensor' and (not config or config.get('detector') != 'single'):
+            raise ValueError('Calibrate a single box in monitor mode first')
         if self.mode == 'pause' and not config:
             raise ValueError('Calibrate the selected camera in monitor mode first')
         self.camera, self.path, self.config = camera, path, config
@@ -89,7 +104,7 @@ class Watch:
         self.connected = False
 
     def change(self, action, data):
-        if self.mode == 'pause':
+        if self.mode in ('pause', 'sensor'):
             raise ValueError('Restart in monitor mode before changing settings')
         if action == 'camera':
             self.select(data['id'])
@@ -129,7 +144,7 @@ class Watch:
         if config:
             config['detector'] = self.config.get('detector', 'directional')
         return dict(version=VERSION, mode=self.mode, connected=self.connected, frame=self.number,
-                    runout=self.guard.confirmed,
+                    runout=self.guard.confirmed, sensor=self.sensor, sensor_pause=self.sensor_pause,
                     camera=self.camera, cameras=[dict(id=k, name=v[0]) for k, v in self.cameras.items()],
                     config=config, result=self.result, message=self.message, armed=self.guard.armed,
                     job=self.job, events=[info for info, _ in self.events])
@@ -182,7 +197,11 @@ class Watch:
             if self.mode == 'pause':
                 self.message = 'Runout — checking print before pause'
                 return self.job, self.duration
-            self.record('Runout detected — would pause')
+            if self.mode == 'sensor':
+                self.record('Runout detected — ' + ('check Klipper for pause status' if self.sensor_pause
+                                                    else 'monitor only; would pause during a print'))
+            else:
+                self.record('Runout detected — would pause')
         elif event:
             self.record({'lost': 'Strand lost without confirmed direction — check printer',
                          'timeout': 'Slow or stalled transition — check filament',
@@ -209,6 +228,29 @@ class Watch:
         else:
             self.message = 'Waiting for three clear zones'
         return None
+
+    def publish(self):
+        if not self.sensor_path:
+            return
+        state = self.result['zones'][0] if self.connected and self.result else 'offline'
+        # Do not extend freshness on a duplicate/cached frame. Only pass
+        # evidence, never commands, filenames, URLs, calibration or pictures.
+        data = dict(stamp=self.last_frame or 0, source=self.source, state=state,
+                    armed=self.guard.armed, confirmed=self.guard.confirmed,
+                    allow_pause=self.sensor_pause)
+        tmp = self.sensor_path.with_suffix('.tmp')
+        tmp.write_text(json.dumps(data))
+        tmp.replace(self.sensor_path)
+
+    def sync_sensor(self):
+        try:
+            sensor, job = sensor_status(self.base)
+        except (OSError, ValueError, TypeError, KeyError):
+            sensor, job = None, None
+        with self.lock:
+            if sensor and sensor.get('alert') and (self.sensor or {}).get('sequence') != sensor.get('sequence'):
+                self.record(sensor['alert'])
+            self.sensor, self.job = sensor, job
 
     def run(self):
         tick = 0
@@ -244,6 +286,15 @@ class Watch:
                 with self.lock:
                     if generation == self.generation:
                         self.offline(f'Camera or analysis unavailable ({type(error).__name__})')
+            finally:
+                if self.mode == 'sensor':
+                    try:
+                        self.publish()
+                    except OSError:
+                        with self.lock:
+                            self.offline('Sensor link unavailable — detection disarmed')
+                    if tick % 3 == 1 or not self.connected:
+                        self.sync_sensor()
             time.sleep(max(0.05, 0.5 - (time.monotonic() - start)))
 
 
@@ -325,7 +376,13 @@ def main():
     parser.add_argument('--camera', action='append', help='HTTP(S) snapshot URL; repeat to add cameras')
     parser.add_argument('--moonraker', default='http://127.0.0.1:7125')
     parser.add_argument('--pause', action='store_true', help='allow confirmed runout to request PAUSE')
+    parser.add_argument('--sensor', action='store_true', help='publish to local Klipper virtual sensor')
+    parser.add_argument('--sensor-pause', action='store_true', help='allow the virtual sensor to pause')
     args = parser.parse_args()
+    if args.sensor_pause and not args.sensor:
+        parser.error('--sensor-pause requires --sensor')
+    if args.sensor and (args.pause or args.mode != 'serve' or len(args.camera or []) != 1):
+        parser.error('--sensor requires serve, one explicit camera and no --pause')
     if args.pause and (args.mode == 'demo' or len(args.camera or []) != 1):
         parser.error('--pause requires serve and one explicit, calibrated --camera')
     if args.host not in ('127.0.0.1', 'localhost'):
@@ -333,9 +390,14 @@ def main():
     os.umask(0o077)
     base = args.moonraker.rstrip('/')
     mode = 'demo' if args.mode == 'demo' else 'pause' if args.pause else 'monitor'
+    if args.sensor:
+        mode = 'sensor'
     cameras = {'demo': ('Simulated feeder', None)} if mode == 'demo' else discover(base, args.camera)
     try:
         watch = Watch(mode, base, cameras)
+        if args.sensor:
+            watch.sensor_path = Path('/run/user') / str(os.getuid()) / 'strandwatch.json'
+            watch.sensor_pause = args.sensor_pause
     except ValueError as error:
         parser.error(str(error))
     with ThreadingHTTPServer((args.host, args.port), Handler) as server:

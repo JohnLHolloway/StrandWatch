@@ -52,7 +52,7 @@ const canvas = $('overlay'), ctx = canvas.getContext('2d');
 let statusData, offline = false, busy = false, frozen = false, point, expired = false;
 let current, loading = false, imageFailed = false, toastTimer;
 let region=null, drawing=false, anchor=null, drag=null;
-const canEdit = () => statusData && !offline && statusData.mode !== 'pause' && !busy;
+const canEdit = () => statusData && !offline && !['pause','sensor'].includes(statusData.mode) && !busy;
 function toast(message) {
   clearTimeout(toastTimer);
   $('notice').textContent = message;
@@ -102,9 +102,19 @@ function render(s) {
   const mode = s?.mode;
   if (s) {
     const names = {monitor:'Monitor only', pause:'Auto-pause enabled', demo:'Demo · Synthetic feed'};
-    badge($('mode'), names[mode], mode === 'pause' ? 'amber' : 'blue');
+    const native = s.sensor;
+    const control = mode==='sensor' && s.sensor_pause && native?.enabled && native?.pause_allowed;
+    names.sensor = !native ? 'Klipper unavailable' : !native.enabled ? 'Sensor disabled' :
+      control ? 'Klipper · Auto-pause' : 'Klipper · Monitor only';
+    badge($('mode'), names[mode], mode === 'pause' || control ? 'amber' : 'blue');
     $('modeHint').textContent = {
-      monitor:'Alerts only. Auto-pause requires the --pause command-line option.',
+      monitor:'Alerts only. Automatic pausing is off.',
+      sensor: !native ? 'No sensor link. Check Klipper and the StrandWatch extension.' :
+        !native.enabled ? 'Enable StrandWatch in Mainsail to monitor prints.' :
+        !s.sensor_pause ? 'Test mode. Mainsail shows filament status but cannot pause automatically.' :
+        !native.pause_allowed ? 'No fresh reading. Check the camera and sensor link.' :
+        native.armed ? 'Protecting this print. Reload and resume manually after a runout.' :
+        'Arms after three fresh loaded frames during a print. Toggle in Mainsail.',
       pause:'Auto-pause is on via --pause. Restart in monitor mode to change settings.',
       demo:'Synthetic camera and runouts. Try calibration without controlling a printer.'
     }[mode];
@@ -116,7 +126,8 @@ function render(s) {
     }
     if (!busy) $('camera').value = s.camera;
   }
-  badge($('armed'), !ok ? 'Offline' : s.armed ? 'Armed' : 'Disarmed', !ok ? 'red' : s.armed ? 'green' : '');
+  const armed = mode==='sensor' ? s.sensor?.armed : s?.armed;
+  badge($('armed'), !ok ? 'Offline' : armed ? 'Armed' : mode==='sensor' && !s.job ? 'Idle' : 'Disarmed', !ok ? 'red' : armed ? 'green' : '');
   const single=s?.config?.detector!=='directional';
   document.querySelector('.zones').hidden=document.querySelector('.meters').hidden=single;
   $('method').textContent=single?'Single box':'Three zones';
@@ -136,7 +147,7 @@ function render(s) {
   $('connection').textContent = offline ? 'Unknown' : !ok ? 'Disconnected' : imageFailed ? 'Preview unavailable' : 'Connected';
   $('connection').style.color = ok && !imageFailed ? 'var(--green)' : 'var(--red)';
   $('calibration').textContent = offline ? '—' : !s.config ? 'Not set' : /resolution changed/i.test(s.message) ? 'Needs update' : 'Set · ' + Number(s.config.width.toFixed(1)) + ' px';
-  $('jobRow').hidden = mode !== 'pause' && !s?.job;
+  $('jobRow').hidden = !['pause','sensor'].includes(mode) && !s?.job;
   $('job').textContent = offline ? '—' : s.job || 'No active print';
   if (s) historyList(s.events);
   controls();
