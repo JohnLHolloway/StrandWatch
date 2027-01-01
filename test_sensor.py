@@ -8,7 +8,7 @@ from unittest.mock import MagicMock, patch
 from klipper.strandwatch_sensor import Sensor, OBJECT
 from strandwatch import Watch
 from test_vision import frame
-from vision import learn_box
+from vision import learn_box, learn_regions
 
 
 class NativeTests(unittest.TestCase):
@@ -66,6 +66,27 @@ class NativeTests(unittest.TestCase):
                 self.assertTrue(callable(obj.stats))
                 active, text = obj.stats(0)
                 self.assertIsInstance(text, str)
+
+    def test_native_any_stops_at_first_clear_zone(self):
+        self.watch.config = learn_regions(frame(),[[90,25,225,100],[95,142,228,215]],'any')
+        self.feed(4)
+        self.feed(6,tip=120)
+        self.assertEqual(self.commands,[])
+        self.feed(1,tip=120)
+        self.assertEqual(self.watch.result['zones'],['empty','present'])
+        self.assertEqual(self.commands,['PAUSE'])
+        self.feed(10,tip=240)
+        self.feed(4)
+        self.assertEqual(self.commands,['PAUSE'])
+
+    def test_native_all_waits_for_last_zone(self):
+        self.watch.config = learn_regions(frame(),[[90,25,225,100],[95,142,228,215]],'all')
+        self.feed(4)
+        self.feed(10,tip=120)
+        self.feed(6,tip=240)
+        self.assertEqual(self.commands,[])
+        self.feed(1,tip=240)
+        self.assertEqual(self.commands,['PAUSE'])
 
     def test_native_replay_pause_once_no_resume(self):
         self.printer.add_object.assert_called_once_with(OBJECT, self.sensor)

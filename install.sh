@@ -2,15 +2,20 @@
 set -euo pipefail
 
 usage() {
-    echo 'Usage: ./install.sh [--camera URL] [--moonraker URL] (monitor only)' >&2
+    echo 'Usage: ./install.sh [--camera URL] [--moonraker URL] [--sensor] [--mainsail] (monitor only)' >&2
     exit 2
 }
 
 # Only embed simple HTTP(S) URLs in the systemd command. Escape specifiers.
 options=''
+sensor=0
+cameras=0
 while (( $# )); do
     case "$1" in
-        --camera|--moonraker) ;;
+        --mainsail) options+=' --mainsail'; shift; continue ;;
+        --sensor) sensor=1; shift; continue ;;
+        --camera) cameras=$((cameras+1)) ;;
+        --moonraker) ;;
         *) usage ;;
     esac
     url_pattern='^https?://[a-zA-Z0-9_./:?=+,%&~-]+$'
@@ -18,6 +23,11 @@ while (( $# )); do
     options+=" $1 ${2//%/%%}"
     shift 2
 done
+
+if (( sensor )); then
+    (( cameras == 1 )) || { echo 'Use --sensor with one --camera URL.' >&2; exit 2; }
+    options+=' --sensor'
+fi
 
 if (( EUID == 0 )); then
     echo 'Run as the regular user who will run StrandWatch.' >&2
@@ -65,3 +75,8 @@ systemctl --user daemon-reload
 systemctl --user enable strandwatch.service
 systemctl --user restart strandwatch.service
 echo 'StrandWatch: http://127.0.0.1:8787/ (monitor only)'
+if (( sensor )); then
+    echo 'Requires the Klipper extension in klipper/README.md. Check Mainsail, then draw your box.'
+else
+    echo 'Choose your camera, then select Set up detection and draw a box around the strand.'
+fi

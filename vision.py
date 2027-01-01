@@ -308,10 +308,45 @@ def _single(image, config):
     return dict(zones=[state], score=round(100*matches/len(config['samples'])))
 
 
+def learn_regions(image, regions, rule):
+    if not isinstance(regions, list) or not 2 <= len(regions) <= 4 or rule not in ('all', 'any'):
+        raise ValueError('Choose a rule and draw two to four zones')
+    boxes = []
+    for i, region in enumerate(regions):
+        try:
+            box = learn_box(image, region)
+        except ValueError as exc:
+            raise ValueError(f'Zone {i+1}: {exc}') from exc
+        l,t,r,b = region
+        if any(l < x2 and x1 < r and t < y2 and y1 < b for x1,y1,x2,y2 in regions[:i]):
+            raise ValueError('Draw separate zones without overlap')
+        boxes.append(box)
+    return dict(detector='regions', size=list(image.size), boxes=boxes, rule=rule,
+                line=boxes[0]['line'], width=boxes[0]['width'],
+                region=[fn(row[i] for row in regions) for i,fn in enumerate((min,min,max,max))])
+
+
+def region_vote(states, rule):
+    if 'unknown' in states:
+        return 'unknown'
+    if 'partial' in states:
+        return 'partial'
+    if all(z == 'present' for z in states):
+        return 'present'
+    if all(z == 'empty' for z in states) or rule == 'any' and 'empty' in states:
+        return 'empty'
+    return 'partial'
+
+
 def analyze(image, config):
     """Report one presence vote or legacy directional zones in full-frame coordinates."""
     if image.mode != 'RGB' or list(image.size) != config['size']:
         raise ValueError('Image format or resolution changed; recalibrate')
+    if config.get('detector') == 'regions':
+        votes = [_single(image, box) for box in config['boxes']]
+        states = [v['zones'][0] for v in votes]
+        return dict(zones=states, vote=region_vote(states, config['rule']),
+                    score=round(sum(v['score'] for v in votes)/len(votes)))
     if config.get('detector') == 'single':
         return _single(image, config)
     pixels, swap, width = image.load(), config['swap'], config['band']

@@ -4,15 +4,195 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>StrandWatch · Filament monitor</title>
+<script>
+const query = new URLSearchParams(location.search);
+const root = document.documentElement;
+const theme = query.get('theme');
+if (theme === 'dark' || theme === 'light') root.dataset.theme = theme;
+if (query.get('embedded') === '1') root.classList.add('embedded');
+</script>
 <style>
-:root{--ink:#192b36;--muted:#566a78;--line:#dfe5e8;--paper:#fff;--blue:#265ccf;--green:#067858;--red:#b94226;--amber:#95610d;font:15px/1.48 system-ui,sans-serif;color:var(--ink);background:#f3f6f8;accent-color:var(--blue)}
-*{box-sizing:border-box}body,h1,h2,p{margin:0}button,select,input{font:inherit;color:inherit}button,select,.pill,.row,.brand,h2{display:flex;align-items:center;gap:9px}button,select{background:white;font-size:.9rem;font-weight:600;border:1px solid #d6dee4;min-height:40px;padding:8px 14px;border-radius:10px;cursor:pointer;justify-content:center;transition:background .15s}button:hover,select:hover{background:#eff4fa}button:disabled,select:disabled{cursor:not-allowed;opacity:.52}:focus-visible{outline:3px solid #7ca9ff;outline-offset:3px}button.primary{background:var(--blue);border-color:transparent;color:white}button.primary:hover{background:#1d4aad}.plain{background:transparent;border-color:transparent;color:var(--muted)}[hidden]{display:none!important}svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
-.wrap{width:min(1160px,93%);margin:auto}header{background:white;border-bottom:1px solid var(--line)}header .wrap{height:74px}.brand{font-size:1.4rem;letter-spacing:-.05em;font-weight:750;gap:11px}.brand svg{width:36px;height:36px}.apart{justify-content:space-between}.muted,small{color:var(--muted)}.pill{font-size:.81rem;font-weight:640;padding:6px 11px;border-radius:999px;background:#e5ecf1;color:#475d70;gap:7px;width:fit-content}.pill:before,.dot{content:'';display:inline-block;width:8px;height:8px;border-radius:50%;background:currentColor;flex:none}.green,.present{color:var(--green);background:#e0f6ec}.red,.empty{color:var(--red);background:#ffede7}.amber,.unknown{color:var(--amber);background:#fff3d7}.blue{color:var(--blue);background:#e5edff}
-.intro{margin:32px 0 22px;flex-wrap:wrap}h1{letter-spacing:-.045em;font-size:clamp(1.65rem,4vw,2.1rem);line-height:1.25}.intro p{margin-top:5px;font-size:.94rem}.grid{display:grid;grid-template-columns:minmax(0,2fr) minmax(326px,1fr);gap:20px}.card,dialog{border-radius:18px;border:1px solid var(--line);background:var(--paper);box-shadow:0 3px 8px #142e4305;min-width:0;overflow:hidden}h2{font-size:1.07rem;letter-spacing:-.02em}h2 svg{color:var(--muted)}.bar{padding:15px 20px;min-height:68px}.bar select{max-width:58%;min-width:0;white-space:nowrap;text-overflow:ellipsis}#feed{display:flex;flex-direction:column}.stage{background:#16212c;position:relative;display:grid;place-items:center;flex:1;min-height:230px;overflow:hidden}#photo{width:100%;height:100%;position:absolute;object-fit:contain}#overlay{position:absolute;inset:0;width:100%;height:100%;touch-action:manipulation}.stage.edit #overlay{cursor:crosshair;touch-action:none}.regiontools{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:12px}.regiontools small{color:var(--muted);font-size:.83rem}.regiontools button[aria-pressed=true]{background:#e1ecff;color:#184db9}.stage.edit #overlay:focus-visible{outline-offset:-4px}#feedState,#resolution{position:absolute;background:#101c29db;border-radius:7px;color:white;font:600 .74rem/1.3 ui-monospace,monospace;letter-spacing:.07em;padding:7px 10px;pointer-events:none}#feedState{left:15px;top:15px}#feedState:before{content:'';display:inline-block;border-radius:50%;width:7px;height:7px;background:#63efb8;margin-right:7px}#feedState.frozen:before{background:#ffce64}#resolution{bottom:14px;right:15px;font-weight:400;letter-spacing:0}#placeholder{color:#d4dee9;text-align:center;padding:16px}.actions{padding:16px 20px;flex-wrap:wrap}.actions .row{flex-wrap:wrap}.actions label{display:flex;align-items:center;gap:7px;font-size:.88rem;cursor:pointer}input[type=checkbox]{width:17px;height:17px;margin:0}#guide{margin-bottom:12px;font-size:.92rem}#fault{padding:12px 18px;font-size:.92rem}#editControls{width:100%}
-.side{padding:22px;display:flex;flex-direction:column;gap:20px}.caption{font-size:.74rem;letter-spacing:.1em;font-weight:700;text-transform:uppercase;color:var(--muted)}#summary{font-size:1.58rem;letter-spacing:-.04em;font-weight:680;line-height:1.22;margin-bottom:6px}#message{font-size:.92rem;overflow-wrap:anywhere}.meters{display:grid;gap:10px}.meter{height:7px;overflow:hidden;border-radius:6px;background:#edf1f5}#fill{height:100%;background:var(--blue);border-radius:6px;transition:width .3s}.zones{display:grid;gap:8px}.zone{display:flex;align-items:center;gap:10px;font-size:.93rem}.num{font:600 .82rem ui-monospace,monospace;background:#edf2f6;border-radius:8px;display:grid;place-items:center;width:30px;height:30px}.zone .pill{margin-left:auto}.health{border-top:1px solid var(--line);padding-top:16px;margin-top:auto;display:grid;gap:10px;font-size:.91rem}.health b{font-weight:600;text-align:right;overflow-wrap:anywhere}.health span{color:var(--muted)}#history{margin-top:20px}#history .bar{border-bottom:1px solid var(--line)}#history .bar span{font-size:.86rem;color:var(--muted)}#quiet{padding:26px 22px;color:var(--muted);font-size:.94rem;justify-content:center}#events{max-height:300px;overflow:auto}.event{width:100%;border:none;border-bottom:1px solid var(--line);border-radius:0;justify-content:flex-start;text-align:left;gap:15px;padding:16px 22px}.event:last-child{border:0}.event span{overflow-wrap:anywhere}.event small{font-weight:480;font-size:.86rem}.event .count{margin-left:auto;white-space:nowrap}.event:disabled{opacity:1;background:white}footer{padding:20px 2px 30px;font-size:.82rem;color:var(--muted);flex-wrap:wrap}dialog{width:min(94vw,630px);padding:0;max-height:92dvh;overflow:auto;color:inherit}dialog::backdrop{background:#10223388;backdrop-filter:blur(3px)}#replay{width:100%;height:min(46vh,340px);display:block;object-fit:contain;background:#16212c;color:white}#scrub{min-width:45px;flex:1}#frameLabel{font-size:.85rem}#eventTitle{overflow-wrap:anywhere}#notice{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);background:var(--ink);color:white;border-radius:12px;padding:15px 20px;width:max-content;max-width:92%;box-shadow:0 6px 18px #0002;z-index:2}
-@media(max-width:900px){.grid{grid-template-columns:1fr}.stage{flex:none;aspect-ratio:16/9;min-height:0}.side{display:grid;grid-template-columns:1fr 1fr;align-content:start;gap:14px 30px}.side>div:first-child{grid-column:1/-1}.zones{grid-column:2;grid-row:2/4}.health{grid-column:1/-1}}
-@media(max-width:600px){:root{font-size:14px}.wrap{width:94%}header .wrap{height:63px}.brand{font-size:1.24rem;gap:7px}.brand svg{width:30px;height:30px}.intro{margin:22px 0 16px;gap:10px}.bar,.actions{padding:12px;min-height:0}.bar select{max-width:55%}button,select{padding:8px 10px}.side{display:flex;padding:17px;gap:16px}.grid{gap:14px}#history{margin-top:14px}.card{border-radius:15px}#feedState{left:9px;top:9px}#resolution{right:9px;bottom:9px}.event{padding:14px 12px;gap:9px}#quiet{padding:18px}.actions .row{gap:8px}.bar h2{gap:6px}#alerts{font-size:.86rem}.health{margin-top:0}}
-@media(max-width:360px){.bar h2 svg{display:none}.bar select{max-width:51%}.brand{font-size:1.1rem}}
+:root {
+  color-scheme: light;
+  --bg:#f2f5f8; --paper:#fff; --soft:#f5f8fb; --line:#dce3ea; --edge:#cbd5df;
+  --ink:#1c2938; --muted:#526478; --blue:#1b5bbc; --accent:#1764cb; --tint:#eaf2ff;
+  --green:#087352; --mint:#dff6ed; --red:#b12f25; --rose:#ffebe7; --amber:#875607; --gold:#fff2d6;
+  --pad:20px; --gap:18px; --radius:14px;
+  font:15px/1.48 -apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;
+  color:var(--ink); background:var(--bg); accent-color:var(--accent);
+}
+:root[data-theme=dark]{color-scheme:dark;
+  --bg:#12161d; --paper:#1c222b; --soft:#242d39; --line:#323c48; --edge:#435064;
+  --ink:#edf2f8; --muted:#adbdce; --blue:#88beff; --accent:#2169c8; --tint:#1c3554;
+  --green:#65deb5; --mint:#133b34; --red:#ff9d91; --rose:#48282c; --amber:#ffd181; --gold:#422f1b;}
+@media(prefers-color-scheme:dark){:root:not([data-theme]){color-scheme:dark;
+  --bg:#12161d; --paper:#1c222b; --soft:#242d39; --line:#323c48; --edge:#435064;
+  --ink:#edf2f8; --muted:#adbdce; --blue:#88beff; --accent:#2169c8; --tint:#1c3554;
+  --green:#65deb5; --mint:#133b34; --red:#ff9d91; --rose:#48282c; --amber:#ffd181; --gold:#422f1b;}}
+*{box-sizing:border-box}
+body,h1,h2,h3,p{margin:0}
+[hidden]{display:none!important}
+button,select,input{font:inherit;color:inherit}
+button,select,.pill,.row,.brand,h2,nav,nav a,.check{display:flex;align-items:center;gap:9px}
+button,select,nav a{justify-content:center;font-size:.91rem;line-height:1.3;font-weight:600;border:1px solid var(--edge);background:var(--paper);min-height:41px;padding:9px 14px;border-radius:8px;cursor:pointer;transition:background .15s,border-color .15s}
+select{min-width:0;max-width:100%;white-space:nowrap;text-overflow:ellipsis;padding-right:9px}
+button:hover,select:hover,nav a:hover{background:var(--soft);border-color:var(--muted)}
+button:disabled,select:disabled,input:disabled{cursor:not-allowed;opacity:.55}
+:focus-visible{outline:3px solid var(--blue);outline-offset:3px}
+.primary{background:var(--accent);border-color:transparent;color:white}
+.primary:hover{background:#1256ac;border-color:transparent}
+.plain,nav a{background:transparent;border-color:transparent;color:var(--muted)}
+button[aria-pressed=true]:not(#alerts),nav a[aria-current=page]{background:var(--tint);border-color:transparent;color:var(--blue)}
+svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.wrap{width:min(1210px,94%);margin:auto}
+header{background:var(--paper);border-bottom:1px solid var(--line)}
+header .wrap{min-height:72px;gap:32px}
+.brand{font-size:1.36rem;letter-spacing:-.045em;font-weight:740;gap:10px}
+.brand svg{width:35px;height:35px}
+nav{gap:4px}
+nav a{text-decoration:none;min-height:38px}
+#alerts{margin-left:auto}
+.apart{justify-content:space-between}
+.flow{flex-wrap:wrap}
+.muted,small,#cameraName,#eventCount,footer{color:var(--muted)}
+.pill{font-size:.81rem;font-weight:640;padding:5px 11px;border-radius:999px;background:var(--soft);color:var(--muted);gap:7px;width:fit-content;max-width:100%}
+.pill:before,#feedState:before{content:'';display:inline-block;width:7px;height:7px;border-radius:50%;background:currentColor;flex:none}
+.green,.present{color:var(--green);background:var(--mint)}
+.red,.empty{color:var(--red);background:var(--rose)}
+.amber,.unknown,.partial{color:var(--amber);background:var(--gold)}
+.blue{color:var(--blue);background:var(--tint)}
+.intro{margin:26px 0 17px;align-items:baseline}
+h1{letter-spacing:-.04em;font-size:clamp(1.63rem,3vw,2rem);line-height:1.24}
+.intro p{margin-top:5px;font-size:.94rem;max-width:78ch}
+.grid{display:grid;grid-template-columns:minmax(0,1.95fr) minmax(325px,1fr);gap:var(--gap);align-items:start}
+.settings .grid{grid-template-columns:minmax(0,1.83fr) minmax(350px,1fr)}
+.settings #feed{align-self:start}
+.card,dialog{border-radius:var(--radius);border:1px solid var(--line);background:var(--paper);box-shadow:0 2px 4px #142e4306;min-width:0;overflow:hidden}
+h2{font-size:1.06rem;letter-spacing:-.018em;line-height:1.35}
+h2 svg{color:var(--blue)}
+.bar{padding:13px var(--pad);min-height:60px}
+.bar select,#cameraName{max-width:60%;font-size:.9rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.stage{background:#101924;position:relative;display:grid;place-items:center;aspect-ratio:16/9;max-height:67vh;overflow:hidden;isolation:isolate}
+#photo{width:100%;height:100%;position:absolute;object-fit:contain;pointer-events:none}
+#overlay{position:absolute;inset:0;width:100%;height:100%;touch-action:manipulation}
+.stage.edit #overlay{cursor:crosshair;touch-action:none}
+.stage.edit #overlay:focus-visible{outline-offset:-4px}
+#feedState,#resolution{position:absolute;background:#0e1a29de;border-radius:6px;color:white;font:600 .74rem/1.3 ui-monospace,monospace;letter-spacing:.07em;padding:6px 9px;pointer-events:none}
+#feedState{left:13px;top:13px}
+#feedState:before{background:#63efb8;margin-right:7px}
+#feedState.frozen:before{background:#ffce64}
+#resolution{bottom:13px;right:13px;font-weight:400;letter-spacing:0}
+#placeholder{color:#d4dee9;text-align:center;padding:16px;overflow-wrap:anywhere}
+.actions{padding:15px var(--pad);flex-wrap:wrap}
+#normalControls>div{margin-left:auto}
+.check{font-size:.9rem;cursor:pointer}
+input[type=checkbox]{width:17px;height:17px;margin:0}
+#setupTip{color:var(--muted);font-size:.9rem}
+#alertNote,#setupNote,#fault,#guide{padding:12px var(--pad);font-size:.92rem;overflow-wrap:anywhere}
+#alertNote,#setupNote{margin:14px 0;border-radius:9px}
+#guide{font-weight:560}
+#setupNote.lock{background:var(--gold);color:var(--amber)}
+.side,.panel{padding:var(--pad);display:grid;gap:16px;grid-template-columns:minmax(0,1fr)}
+#summary{font-size:1.54rem;letter-spacing:-.04em;font-weight:680;line-height:1.22;margin-bottom:5px}
+#message{font-size:.92rem;overflow-wrap:anywhere}
+.meters,.zones,#zoneList,.health{display:grid;gap:10px;font-size:.9rem}
+#zoneList:empty{display:none}
+.meter{height:7px;overflow:hidden;border-radius:6px;background:var(--soft)}
+#fill{height:100%;background:var(--accent);border-radius:6px;transition:width .3s}
+.zone{display:flex;align-items:center;gap:10px;font-weight:570}
+.num{font:600 .83rem ui-monospace,monospace;background:var(--soft);color:var(--muted);border-radius:7px;display:grid;place-items:center;width:29px;height:29px}
+.zone .pill{margin-left:auto}
+.health,.sectionBreak{border-top:1px solid var(--line);padding-top:16px}
+.health b{font-weight:600;text-align:right;overflow-wrap:anywhere;max-width:65%}
+.health span{color:var(--muted)}
+#history,#protection{margin-top:var(--gap)}
+#history .bar{border-bottom:1px solid var(--line)}
+#eventCount{font-size:.86rem}
+#quiet{padding:24px var(--pad);color:var(--muted);font-size:.92rem;justify-content:center}
+#events{max-height:300px;overflow:auto}
+.event{display:flex;align-items:center;width:100%;border:none;border-bottom:1px solid var(--line);border-radius:0;justify-content:flex-start;text-align:left;gap:14px;padding:15px var(--pad);font-size:.9rem}
+.event:last-child{border:0}
+.event span,#eventTitle{overflow-wrap:anywhere}
+.event small{font-weight:480;font-size:.86rem}
+.event .count{margin-left:auto;white-space:nowrap}
+button.event .count{color:var(--blue);font-weight:600}
+.panel{gap:14px}
+.panel p,.panel small,.steps{font-size:.89rem;color:var(--muted)}
+.panel select{width:100%}
+.panel label:not(.check){font-size:.9rem;font-weight:590}
+#areaSize,output{font-variant-numeric:tabular-nums}
+#areaSize{color:var(--muted);font-size:.85rem}
+#multi,.stack{display:grid;gap:9px}
+#zoneTools button,#resetAdjustments{font-size:.85rem;min-height:35px;padding:7px 10px}
+#zoneTools{gap:6px}
+#editButtons{padding:14px var(--pad);border-top:1px solid var(--line);background:var(--soft)}
+#save{margin-left:auto}
+#reset{font-weight:500}
+#resetAdjustments{color:var(--blue)}
+.range{display:grid;gap:3px}
+output{color:var(--blue);font-size:.88rem;font-weight:620}
+input[type=range]{width:100%;min-width:0;cursor:pointer;margin:0;height:23px}
+#protection{padding:var(--pad)}
+.steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;margin:15px 0 0;padding:0;list-style:none}
+.steps b{display:block;color:var(--ink);margin-bottom:4px}
+code{font-size:.87rem;background:var(--soft);color:var(--ink);border:1px solid var(--line);padding:3px 6px;border-radius:5px;user-select:all;line-height:2;overflow-wrap:anywhere}
+footer{padding:18px 1px 26px;font-size:.82rem;flex-wrap:wrap}
+dialog{width:min(94vw,630px);padding:0;max-height:92dvh;overflow:auto;color:inherit}
+dialog::backdrop{background:#10223388;backdrop-filter:blur(3px)}
+#replay{width:100%;height:min(46vh,340px);display:block;object-fit:contain;background:#101924;color:white}
+#scrub{min-width:45px;flex:1}
+#frameLabel{font-size:.85rem}
+#notice{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);background:#1b314b;color:white;border-radius:10px;padding:14px 18px;width:max-content;max-width:92%;box-shadow:0 6px 18px #0003;z-index:2;pointer-events:none}
+.embedded{--gap:12px;--pad:15px;--radius:10px}
+.embedded .wrap{width:calc(100% - 24px)}
+.embedded header .wrap{min-height:56px}
+.embedded .intro{margin:14px 0}
+.embedded h1{font-size:1.42rem}
+@media(min-width:901px) and (min-height:760px){.settings #feed{position:sticky;top:12px}.settings .stage{max-height:calc(100dvh - 305px)}}
+@media(max-width:900px){
+  .grid,.settings .grid{grid-template-columns:minmax(0,1fr)}
+  .steps{grid-template-columns:1fr;gap:12px}
+  .panel{grid-template-columns:repeat(2,minmax(0,1fr));gap:16px 24px}
+  .panel .sectionBreak{border:0;padding:0}
+  .panel .detection{grid-column:1/-1}
+  .side{grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 24px}
+  .side>div:first-child,.health{grid-column:1/-1}
+  .zones,#zoneList{grid-column:2;grid-row:2/4}
+}
+@media(max-width:700px){
+  :root,.embedded{--pad:15px;--gap:13px;--radius:11px;font-size:14px}
+  header .wrap{flex-wrap:wrap;gap:9px;padding:11px 0}
+  .brand{font-size:1.24rem;gap:7px}.brand svg{width:29px;height:29px}
+  nav{order:3;width:100%}nav a{flex:1}
+  .intro{margin:19px 0 14px;gap:9px}
+  .bar{padding:12px var(--pad);min-height:0}
+  .actions,#editButtons{padding:12px var(--pad)}
+  button,select{padding:9px 11px}
+  .side,.panel{display:flex;flex-direction:column;gap:15px}
+  .panel .sectionBreak{border-top:1px solid var(--line);padding-top:15px}
+  #feedState{left:9px;top:9px}#resolution{right:9px;bottom:9px}
+  .event{flex-wrap:wrap;gap:5px 9px}.event span{order:3;width:100%}
+  #alerts{font-size:.86rem;min-height:36px}
+  #normalControls>div{margin:0;width:100%;justify-content:space-between}
+  #freeze{flex:1}
+  #reset{padding-left:0}
+  #editButtons button{flex:1}
+  #again{margin-left:auto}
+  .embedded .brand{display:none}.embedded nav{order:0;width:auto}.embedded nav a{flex:auto;padding:8px}
+}
+@media(max-width:900px) and (min-height:610px){
+  .settings .grid{display:block}
+  .settings #tuning{margin-top:var(--gap)}
+  .settings #feed{display:contents}
+  .settings #feed>.bar{background:var(--paper);border-radius:var(--radius) var(--radius) 0 0}
+  .settings #stage{position:sticky;top:0;z-index:1;max-height:34dvh;width:100%}
+  .settings :is(button,select,input){scroll-margin-top:36dvh}
+  .settings #editControls,.settings #normalControls{background:var(--paper);border-radius:0 0 var(--radius) var(--radius);overflow:hidden}
+}
+@media(max-width:440px){#editButtons{display:grid;grid-template-columns:1fr 1.4fr}#editButtons button{width:100%}#save{grid-column:1/-1}}
+#confirmation{max-width:420px;padding:var(--pad)}
+#confirmation p{margin:14px 0 20px}
+@media(max-width:410px){.embedded nav svg,#alerts svg{display:none}.bar select{max-width:54%}#alerts{padding:8px}.actions{gap:8px}}
 </style>
 </head>
 <body>
@@ -21,29 +201,87 @@
 <symbol id="target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 1v5m0 12v5M1 12h5m12 0h5"/><circle cx="12" cy="12" r="2"/></symbol>
 <symbol id="clock" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 2-5.7L3 9m0-6v6h6m3-2v5l3 2"/></symbol>
 <symbol id="cam" viewBox="0 0 24 24"><rect x="2" y="5" width="14" height="14" rx="3"/><path d="m16 10 6-4v12l-6-4"/></symbol>
+<symbol id="pulse" viewBox="0 0 24 24"><path d="M2 12h5l3-9 4 18 3-9h5"/></symbol>
+<symbol id="sliders" viewBox="0 0 24 24"><path d="M3 6h3m6 0h9M3 18h9m6 0h3"/><circle cx="9" cy="6" r="3"/><circle cx="15" cy="18" r="3"/></symbol>
+<symbol id="shield" viewBox="0 0 24 24"><path d="M12 2 3 6v5q0 7 9 11 9-4 9-11V6zM8 12l3 3 5-6"/></symbol>
 </defs></svg>
-<header><div class="wrap row apart"><div class="brand"><svg viewBox="0 0 36 36" aria-hidden="true"><rect width="36" height="36" rx="11" fill="#265ccf" stroke="none"/><g stroke="white" stroke-width="2.6"><path d="M9 24V13a4.5 4.5 0 0 1 9 0v10a4.5 4.5 0 0 0 9 0V12M13.5 14v8M22.5 14v8"/></g></svg>StrandWatch</div><button id="alerts" aria-pressed="false" title="Browser notifications for disconnects and runouts while this tab is open"><svg aria-hidden="true"><use href="#bell"/></svg><span id="alertLabel">Enable alerts</span></button></div></header>
+<header><div class="wrap row apart"><div class="brand"><svg viewBox="0 0 36 36" aria-hidden="true"><rect width="36" height="36" rx="11" fill="#265ccf" stroke="none"/><g stroke="white" stroke-width="2.6"><path d="M9 24V13a4.5 4.5 0 0 1 9 0v10a4.5 4.5 0 0 0 9 0V12M13.5 14v8M22.5 14v8"/></g></svg>StrandWatch</div>
+<nav aria-label="Main"><a id="monitorTab" href="#monitor" aria-current="page"><svg aria-hidden="true"><use href="#pulse"/></svg>Monitor</a><a id="settingsTab" href="#settings"><svg aria-hidden="true"><use href="#sliders"/></svg>Settings</a></nav>
+<button id="alerts" aria-pressed="false" title="Browser notifications for disconnects and runouts while this tab is open"><svg aria-hidden="true"><use href="#bell"/></svg><span id="alertLabel">Enable alerts</span></button></div></header>
 <main class="wrap">
-<div class="intro row apart"><div><h1>Filament monitor</h1><p class="muted" id="modeHint">Connecting to StrandWatch…</p></div><span class="pill" id="mode">Connecting</span></div>
+<p id="alertNote" role="status" hidden></p>
+<div class="intro row apart flow"><div><h1 id="pageTitle">Filament monitor</h1><p class="muted" id="modeHint">Connecting to StrandWatch…</p></div><span class="pill" id="mode">Connecting</span></div>
+<div class="blue" id="setupNote" role="status" hidden></div>
 <div class="grid">
 <section class="card" id="feed">
-<div class="bar row apart"><h2><svg aria-hidden="true"><use href="#cam"/></svg>Camera</h2><select id="camera" aria-label="Select camera" disabled><option>Loading…</option></select></div>
+<div class="bar row apart"><h2><svg aria-hidden="true"><use href="#cam"/></svg>Camera</h2><span id="cameraName" hidden></span><select id="camera" aria-label="Select camera" disabled><option>Loading…</option></select></div>
 <div class="stage" id="stage"><img id="photo" alt="Camera view of the filament path" hidden><canvas id="overlay" aria-label="Detection zones from spool to feeder"></canvas><span id="placeholder">Waiting for camera…</span><span id="feedState" hidden>LIVE</span><span id="resolution" hidden></span></div>
 <div id="fault" class="red" role="alert" hidden></div>
-<div class="actions row apart" id="normalControls"><label><input type="checkbox" id="showZones" checked>Show detection area</label><div class="row"><button class="plain" id="reset" disabled>Reset</button><button class="primary" id="freeze" disabled><svg aria-hidden="true"><use href="#target"/></svg>Calibrate</button></div></div>
-<div class="actions" id="editControls" hidden><div class="regiontools"><select id="detector" aria-label="Detection mode"><option value="single">Single box</option><option value="directional">Advanced · Three zones</option></select><button id="area" aria-pressed="false">Draw detection box</button><button class="plain" id="full" hidden>Use full frame</button><small id="areaSize"></small></div><p id="guide"></p><div class="row apart"><label id="direction"><input type="checkbox" id="reverse">Reverse direction</label><div class="row"><button class="plain" id="cancel">Cancel</button><button id="again">Refreeze</button><button id="save" class="primary" disabled>Save calibration</button></div></div></div>
+<div class="actions row apart" id="normalControls">
+<label class="check" id="overlayLabel" hidden><input type="checkbox" id="showZones" checked>Show zones</label>
+<span id="setupTip" hidden>Start with filament loaded.</span>
+<div class="row flow"><button class="plain" id="reset" hidden>Clear setup</button><button class="primary" id="freeze" disabled>Set up detection</button></div></div>
+<div id="editControls" hidden>
+<p id="guide" class="blue" aria-live="polite"></p>
+<div class="actions stack">
+<div class="row apart flow"><h2><svg aria-hidden="true"><use href="#target"/></svg>Detection area</h2><span id="areaSize"></span></div>
+<div class="row flow"><select id="detector" aria-label="Detection mode"><option value="single">Single box</option><option value="regions">Multiple zones</option><option value="directional">Directional tracking</option></select><button id="area" aria-pressed="false">Draw detection box</button><button class="plain" id="full" hidden>Use full frame</button></div>
+<div id="multi" hidden><div class="row flow" id="zoneTools"></div>
+<div class="row flow"><label for="rule">Report runout when</label><select id="rule"><option value="all">All zones are empty</option><option value="any">Any zone is empty</option></select></div>
+<small id="ruleHint"></small></div>
+<div id="direction" class="stack"><label class="check"><input type="checkbox" id="reverse">Reverse direction (feeds up or left)</label>
+<small>Tracks three points in order. Directional auto-pause requires standalone mode. The native Klipper sensor only monitors this mode.</small></div>
+</div>
+<div class="row flow" id="editButtons"><button class="plain" id="cancel">Cancel</button><button id="again">Refresh image</button><button id="save" class="primary" disabled>Save box</button></div></div>
 </section>
-<section class="card side">
+<section class="card side" id="detection">
 <div class="row apart"><h2><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12h5l3-9 4 18 3-9h5"/></svg>Detection</h2><span id="armed" class="pill">Waiting</span></div>
 <div><p id="summary" aria-live="polite">Checking feed…</p><p class="muted" id="message"></p></div>
 <div class="meters" hidden><div class="row apart"><span class="caption">Detection score</span><b id="score">—</b></div><div class="meter"><div id="fill" style="width:0"></div></div></div>
 <div class="zones" hidden><div class="zone"><span class="num">1</span>Upstream<span class="pill">—</span></div><div class="zone"><span class="num">2</span>Middle<span class="pill">—</span></div><div class="zone"><span class="num">3</span>Downstream<span class="pill">—</span></div></div>
-<div class="health"><div class="row apart"><span>Detection</span><b id="method">Single box</b></div><div class="row apart"><span>Camera</span><b id="connection">Connecting</b></div><div class="row apart"><span>Calibration</span><b id="calibration">—</b></div><div class="row apart" id="jobRow" hidden><span>Print</span><b id="job"></b></div></div></section>
+<div id="zoneList" aria-label="Zone readings"></div><div class="health"><div class="row apart" id="ruleRow" hidden><span>Runout rule</span><b id="ruleDescription"></b></div><div class="row apart"><span>Detection</span><b id="method">Single box</b></div><div class="row apart"><span>Camera</span><b id="connection">Connecting</b></div><div class="row apart"><span>Calibration</span><b id="calibration">—</b></div><div class="row apart" id="jobRow" hidden><span>Print</span><b id="job"></b></div></div></section>
+<section class="card panel" id="tuning" hidden>
+<div class="stack detection">
+<div class="row apart flow"><h2><svg aria-hidden="true"><use href="#sliders"/></svg>Calibration</h2><span class="pill" id="calibrated">Not set</span></div>
+<p id="editHint">Keep filament loaded. Saving recalibrates detection using the frozen image, selected area and settings.</p>
+</div>
+<div class="stack sectionBreak">
+<div class="row apart flow"><h2>Image adjustments</h2><button id="resetAdjustments" class="plain" disabled>Reset adjustments</button></div>
+<p>Adjust the preview to separate the strand from its background. 100% is neutral. This won’t change the camera itself.</p>
+<div class="range"><div class="row apart"><label for="brightness">Brightness</label><output id="brightnessValue" for="brightness"></output></div>
+<input type="range" min="60" max="140" step="1" id="brightness" disabled></div>
+<div class="range"><div class="row apart"><label for="contrast">Contrast</label><output id="contrastValue" for="contrast"></output></div>
+<input type="range" min="60" max="160" step="1" id="contrast" disabled></div>
+<div class="range"><div class="row apart"><label for="sharpness">Sharpness</label><output id="sharpnessValue" for="sharpness"></output></div>
+<input type="range" min="0" max="200" step="1" id="sharpness" disabled></div>
+</div>
+<div class="stack sectionBreak">
+<h2>Detection timing</h2>
+<div class="range"><div class="row apart"><label for="seconds">Confirm absence</label><output id="secondsValue" for="seconds"></output></div>
+<input type="range" min="2" max="10" step="1" id="seconds" disabled></div>
+<p id="secondsHint">Require continuous absence. Unclear readings interrupt the timer.</p>
+<div class="range"><div class="row apart"><label for="arm_frames">Loaded frames to arm</label><output id="arm_framesValue" for="arm_frames"></output></div>
+<input type="range" min="3" max="10" step="1" id="arm_frames" disabled></div>
+<p>Require consecutive fresh frames with filament present in every zone before arming again.</p>
+</div>
+</section>
 </div>
 <section class="card" id="history"><div class="bar row apart"><h2><svg aria-hidden="true"><use href="#clock"/></svg>Event history</h2><span id="eventCount"></span></div><div id="events"></div><p class="row" id="quiet">No events yet. Captured clips will appear here.</p></section>
+<section class="card" id="protection">
+<div class="row apart flow"><h2><svg aria-hidden="true"><use href="#shield"/></svg>Print protection</h2><span class="pill" id="protectionState">Checking</span></div>
+<ol class="steps">
+<li><b>1. Validate in monitor mode</b>While idle, check loaded and empty readings under normal lighting. Reload and verify every zone. Supervise a test print before enabling pauses.</li>
+<li><b>2. Choose a compatible mode</b>Single box and both multi-zone rules support auto-pause with native Klipper or standalone service flags. Directional tracking can pause only in standalone mode.</li>
+<li><b>3. Opt in on the host</b>While idle, run <code>./protect.sh enable</code> in the StrandWatch directory. Approval applies only to the exact saved calibration. Use <code>./protect.sh disable</code> to turn it off. This dashboard cannot enable pauses.</li>
+</ol>
+</section>
 <footer class="row apart"><span>Keep supervising your printer. Detection can miss a runout.</span><span id="version">StrandWatch</span></footer>
 </main>
 <dialog id="player" aria-labelledby="eventTitle"><div class="bar row apart"><div><h2 id="eventTitle"></h2><small id="eventTime"></small></div><button id="close">Close</button></div><img id="replay" alt="Recorded detection area"><div class="bar row"><button id="play">Play</button><input id="scrub" type="range" min="0" value="0" aria-label="Event frame"><span id="frameLabel"></span></div></dialog>
+<dialog id="confirmation" aria-labelledby="confirmTitle" aria-describedby="confirmText">
+<h2 id="confirmTitle">Confirm change</h2><p id="confirmText"></p>
+<form method="dialog" class="row apart flow"><button value="cancel" autofocus>Cancel</button><button value="confirm" id="approve" class="primary">Continue</button></form>
+</dialog>
 <div id="notice" role="status" hidden></div>
 <script>
 'use strict';
@@ -52,7 +290,58 @@ const canvas = $('overlay'), ctx = canvas.getContext('2d');
 let statusData, offline = false, busy = false, frozen = false, point, expired = false;
 let current, loading = false, imageFailed = false, toastTimer;
 let region=null, drawing=false, anchor=null, drag=null;
-const canEdit = () => statusData && !offline && !['pause','sensor'].includes(statusData.mode) && !busy;
+let regions=[], selected=0;
+const canEdit = () => !!statusData && !statusData.edit_lock && !offline && !busy;
+const settings = () => location.hash === '#settings';
+const defaults = {brightness:100, contrast:100, sharpness:100, seconds:3, arm_frames:3};
+const imageFields = ['brightness','contrast','sharpness'];
+const saved = () => ({...defaults, ...statusData?.tuning});
+const candidate = () => Object.fromEntries(Object.keys(defaults).map(id => [id, $(id).valueAsNumber]));
+let previewTimer, previewPending=false, imageRequest=0;
+function updateOutputs() {
+  for (const id of Object.keys(defaults)) {
+    const value = $(id).value + (id==='seconds' ? ' s' : id==='arm_frames' ? ' frames' : '%');
+    $(id+'Value').value=value;
+    $(id).setAttribute('aria-valuetext',value);
+  }
+}
+function setTuning(values) {
+  for (const id of Object.keys(defaults)) $(id).value=values[id];
+  updateOutputs();
+}
+function tune(imageChanged) {
+  if (!frozen || !canEdit()) return;
+  updateOutputs();
+  if (imageChanged) {
+    // Debounce rapid slider input; only the latest exact server preview can enable Save.
+    clearTimeout(previewTimer);
+    ++imageRequest;
+    previewPending=true;
+    previewTimer=setTimeout(()=>loadFrame('preview'),160);
+  }
+  controls();
+}
+for (const id of Object.keys(defaults)) $(id).oninput=()=>tune(imageFields.includes(id));
+$('resetAdjustments').onclick=()=>{
+  for (const id of imageFields) $(id).value=defaults[id];
+  tune(true);
+};
+$('rule').onchange=()=>controls();
+const multi = () => $('detector').value==='regions';
+function zoneTools() {
+  const box=$('zoneTools'), key=[regions.length,selected,canEdit(),expired,loading,statusData?.connected].join(':');
+  if (box.dataset.key===key) return;
+  box.dataset.key=key;box.replaceChildren();
+  function add(title,fn,active=false) {
+    const button=document.createElement('button');button.textContent=title;
+    button.disabled=!canEdit() || !statusData.connected || expired || loading;
+    if(active) button.setAttribute('aria-pressed','true');
+    button.onclick=()=>{anchor=drag=null;$('fault').hidden=true;fn();controls();draw();};box.append(button);
+  }
+  regions.forEach((_,i)=>add('Zone '+(i+1),()=>{selected=i;},selected===i));
+  if(regions.length<4) add('+ Add zone',()=>{selected=regions.length;},selected===regions.length);
+  if(selected<regions.length) add('Remove zone',()=>{regions.splice(selected,1);selected=Math.max(0,selected-1);});
+}
 function toast(message) {
   clearTimeout(toastTimer);
   $('notice').textContent = message;
@@ -65,59 +354,97 @@ function badge(el, label, color='') {
 }
 function controls() {
   const editable = canEdit(), connected = statusData?.connected && !offline;
-  $('camera').disabled = !editable || frozen || statusData.cameras.length < 2;
-  $('reset').disabled = !editable || !statusData.config;
-  $('freeze').disabled = !editable || !connected || !current || imageFailed;
-  const single=$('detector').value==='single';
-  $('detector').disabled=!editable || loading || expired;
-  $('direction').hidden=single;
-  $('area').hidden=single && !region;
-  $('save').textContent=single?'Save box':'Save calibration';
-  $('save').disabled = !editable || !connected || !(single?region:point) || expired || loading || drawing;
-  $('area').disabled = $('full').disabled = !editable || loading || expired;
+  const s=statusData, config=s?.config, fixed=s?.cameras.length===1;
+  $('camera').hidden=!!fixed;
+  $('cameraName').hidden=!fixed;
+  $('cameraName').textContent=fixed?s.cameras[0].name:'';
+  $('camera').disabled=!editable;
+  $('reset').hidden=!config || !editable;
+  $('freeze').hidden=settings() || !!s?.edit_lock || offline;
+  $('freeze').disabled=!editable || !connected || !current || imageFailed;
+  $('freeze').textContent=config ? 'Edit detection' : 'Set up detection';
+  $('overlayLabel').hidden=!config;
+  $('setupTip').hidden=settings() || !!config || !connected || !!s?.edit_lock;
+  const locked=offline?'Connection lost. Reconnecting…':s?.edit_lock;
+  const warning=s?.sensor_pause && !locked;
+  const note=locked || (!connected && s ? 'No live image. Check the camera and lighting.' :
+    imageFailed ? 'Preview unavailable. Retrying…' : !config && s && !settings() ? 'Load filament and choose Set up detection. Draw a box around the strand, then save.' : '');
+  const notice=[note,warning?'Auto-pause is enabled. Saving or clearing calibration will disarm automatic pausing until you validate and approve the new calibration on the host.':''].filter(Boolean).join(' ');
+  $('setupNote').hidden=!notice;
+  if ($('setupNote').textContent!==notice) $('setupNote').textContent=notice;
+  $('setupNote').classList.toggle('lock',!!locked || !!warning);
+  const single=$('detector').value==='single', many=multi(), directional=!single && !many;
+  const readonly=!frozen || !editable || !connected || loading || expired;
+  $('detector').disabled=$('rule').disabled=$('reverse').disabled=readonly;
+  $('resetAdjustments').disabled=readonly || imageFields.every(id=>$(id).valueAsNumber===100);
+  for (const id of Object.keys(defaults)) $(id).disabled=readonly || (id==='seconds' && directional);
+  $('secondsHint').textContent=directional ? 'Directional tracking uses the order of the three readings instead of this timer.' : 'Require continuous absence. Unclear readings interrupt the timer.';
+  $('direction').hidden=!directional;
+  $('multi').hidden=!many;
+  if (many) {
+    zoneTools();
+    $('ruleHint').textContent=($('rule').value==='any'?'The same zone must stay empty':'All zones must stay empty together')+' for '+$('seconds').value+' seconds. All zones must show filament to rearm.';
+  }
+  $('area').hidden=!directional;
+  $('save').textContent=busy?'Saving…':many?'Save zones':single?'Save box':'Save tracking';
+  $('save').disabled=readonly || previewPending || !!anchor || (many?regions.length<2:single?!region:!point || drawing);
+  $('area').disabled=$('full').disabled=readonly;
   $('area').setAttribute('aria-pressed',String(drawing));
-  $('area').textContent = drawing ? 'Cancel drawing' : region ? 'Redraw box' : 'Draw detection box';
-  $('full').hidden = single || !region;
-  $('areaSize').textContent = region ? (region[2]-region[0])+' × '+(region[3]-region[1])+' px' : single ? 'Drag to select' : 'Full frame';
-  $('guide').textContent = drawing ? 'Drag a box across one short stretch of loaded filament. Leave clear space on both sides.' :
-    single ? 'Save the box to learn the strand. No direction or center point needed.' :
-    'Tap the filament '+(region?'inside the box':'or draw a box to exclude clutter')+'. Reverse direction if it feeds up or left.';
-  $('again').disabled = !editable || !connected || loading;
-  $('reverse').disabled = $('cancel').disabled = busy;
-  $('normalControls').hidden = frozen;
-  $('editControls').hidden = !frozen;
-  $('stage').classList.toggle('edit', frozen);
-  $('feedState').classList.toggle('frozen', frozen);
-  $('feedState').textContent = frozen ? 'FROZEN' : statusData?.mode === 'demo' ? 'DEMO' : 'LIVE';
-  $('photo').hidden = $('resolution').hidden = $('feedState').hidden = !current;
-  $('placeholder').hidden = !!current;
-  $('placeholder').textContent = offline ? 'Server unavailable · reconnecting…' : imageFailed ? 'Preview unavailable · retrying…' : statusData && !connected ? statusData.message : 'Waiting for camera…';
-  canvas.tabIndex = frozen ? 0 : -1;
-  canvas.setAttribute('aria-label',frozen ? 'Select filament with pointer or arrow keys. Hold Shift for larger steps.' : 'Detection zones from spool to feeder');
+  $('area').textContent=drawing?'Cancel drawing':region?'Redraw box':'Draw detection box';
+  $('full').hidden=!directional || !region;
+  $('areaSize').textContent=many ? regions.length+' / 4 zones' : region ? (region[2]-region[0])+' × '+(region[3]-region[1])+' px' : single ? '' : 'Full frame';
+  const guide=expired?'Refresh the image before saving.' : many ? (selected===regions.length ? 'Drag on the image to draw zone '+(selected+1)+'.' :
+    'Drag to redraw zone '+(selected+1)+'. '+(regions.length<2?'Add one more zone to save.':'Select another zone to edit it.')) :
+    single ? region ? 'Keep this box or drag to replace it. Save with filament loaded.' : 'Drag a box around the strand. Leave plain space on both sides.' :
+    drawing ? 'Drag to limit the tracking area.' : point ? 'Check the feed direction, then save tracking.' : 'Tap the filament to mark a starting point for tracking.';
+  if ($('guide').textContent!==guide) $('guide').textContent=guide;
+  $('again').disabled=!editable || !connected || loading;
+  $('cancel').disabled=busy;
+  $('normalControls').hidden=frozen || (settings() && !config);
+  $('editControls').hidden=!frozen;
+  $('stage').classList.toggle('edit',!readonly);
+  $('feedState').classList.toggle('frozen',frozen);
+  $('feedState').textContent=frozen ? loading?'REFRESHING':previewPending?'PREVIEWING':'FROZEN' : s?.mode==='demo'?'DEMO':'LIVE';
+  $('photo').hidden=$('resolution').hidden=$('feedState').hidden=!current;
+  $('placeholder').hidden=!!current;
+  $('placeholder').textContent=offline?'Server unavailable · reconnecting…':imageFailed?'Preview unavailable · retrying…':s && !connected ? s.message : 'Waiting for camera…';
+  canvas.tabIndex=readonly ? -1 : 0;
+  canvas.setAttribute('aria-label',frozen ? $('guide').textContent : 'Filament detection overlay');
+  $('editHint').textContent=frozen ? 'Keep filament loaded. Saving recalibrates detection using the frozen image, selected area and settings.' : s?.edit_lock ? 'Read-only while editing is locked. These are your saved settings.' : 'Editing starts when a camera frame is available.';
+}
+
+function protection(s,ok) {
+  const native=s.mode==='sensor', sensor=s.sensor;
+  const requested=s.mode==='pause' || (native && !!s.sensor_pause);
+  const directional=native && s.config?.detector==='directional';
+  const allowed=requested && !directional && (!native || (sensor?.enabled && sensor.pause_allowed));
+  const armed=!!(ok && s.config && allowed && (native ? sensor.armed : s.armed));
+  const state=!ok ? 'Offline' : armed ? 'Armed' : !s.config ? 'Not set' : native && !sensor?.enabled ? 'Unavailable' : requested && !directional ? 'Not armed' : 'Monitoring';
+  badge($('armed'),state,!ok?'red':armed?'green':state==='Not armed'?'amber':'');
+  badge($('protectionState'),offline?'Unknown':armed?'Armed':requested && !directional?'Not armed':'Monitor only',armed?'green':requested?'amber':'blue');
+  const name={monitor:'Monitor only',pause:'Standalone · Auto-pause',demo:'Demo · Synthetic feed',sensor:'Klipper · '+(requested && !directional?'Auto-pause':'Monitor only')};
+  badge($('mode'),offline?'Offline':name[s.mode] || 'Monitor only',offline?'red':armed?'green':requested && !directional?'amber':'blue');
+  $('modeHint').textContent=offline ? 'Waiting for the StrandWatch service.' :
+    s.mode==='demo' ? 'Try setup on a simulated camera. No printer is controlled.' :
+    native && !sensor ? 'No sensor link. Check Klipper and the StrandWatch extension.' :
+    native && !sensor.enabled ? 'Sensor disabled. Enable StrandWatch in Mainsail to monitor prints.' :
+    directional ? 'Native directional tracking is monitor only. Only standalone mode can pause.' :
+    !requested ? 'Automatic pausing is off. Browser alerts work while this tab is open.' :
+    armed ? 'Automatic pausing is armed. Reload and resume manually after a runout.' :
+    !ok || !s.config || !allowed ? 'Not armed. Check calibration, camera and service approval before printing.' :
+    'Not armed. Requires an active print and '+saved().arm_frames+' fresh loaded frames.';
 }
 function render(s) {
-  const ok = !offline && s?.connected;
-  const result = ok && s.result;
-  const zones = result?.zones || [];
-  const mode = s?.mode;
+  const ok=!offline && s?.connected;
+  const result=ok && s.result;
+  const zones=result?.zones || [];
+  const mode=s?.mode;
+  if (!frozen) {
+    setTuning(saved());
+    $('detector').value=s?.config?.detector || 'single';
+  }
   if (s) {
-    const names = {monitor:'Monitor only', pause:'Auto-pause enabled', demo:'Demo · Synthetic feed'};
-    const native = s.sensor;
-    const control = mode==='sensor' && s.sensor_pause && native?.enabled && native?.pause_allowed;
-    names.sensor = !native ? 'Klipper unavailable' : !native.enabled ? 'Sensor disabled' :
-      control ? 'Klipper · Auto-pause' : 'Klipper · Monitor only';
-    badge($('mode'), names[mode], mode === 'pause' || control ? 'amber' : 'blue');
-    $('modeHint').textContent = {
-      monitor:'Alerts only. Automatic pausing is off.',
-      sensor: !native ? 'No sensor link. Check Klipper and the StrandWatch extension.' :
-        !native.enabled ? 'Enable StrandWatch in Mainsail to monitor prints.' :
-        !s.sensor_pause ? 'Test mode. Mainsail shows filament status but cannot pause automatically.' :
-        !native.pause_allowed ? 'No fresh reading. Check the camera and sensor link.' :
-        native.armed ? 'Protecting this print. Reload and resume manually after a runout.' :
-        'Arms after three fresh loaded frames during a print. Toggle in Mainsail.',
-      pause:'Auto-pause is on via --pause. Restart in monitor mode to change settings.',
-      demo:'Synthetic camera and runouts. Try calibration without controlling a printer.'
-    }[mode];
+    protection(s,ok);
     $('version').textContent = 'StrandWatch ' + s.version;
     const key = JSON.stringify(s.cameras);
     if ($('camera').dataset.key !== key) {
@@ -126,27 +453,39 @@ function render(s) {
     }
     if (!busy) $('camera').value = s.camera;
   }
-  const armed = mode==='sensor' ? s.sensor?.armed : s?.armed;
-  badge($('armed'), !ok ? 'Offline' : armed ? 'Armed' : mode==='sensor' && !s.job ? 'Idle' : 'Disarmed', !ok ? 'red' : armed ? 'green' : '');
-  const single=s?.config?.detector!=='directional';
-  document.querySelector('.zones').hidden=document.querySelector('.meters').hidden=single;
-  $('method').textContent=single?'Single box':'Three zones';
-  const summary = offline ? 'Server offline' : !ok ? 'Unable to detect' : !s.config ? 'Set up detection' : !result ? 'Waiting for data' :
-    single ? s.runout ? 'Runout detected' : zones[0]==='present' ? 'Filament present' : zones[0]==='partial' ? 'Strand partly visible' : zones[0]==='empty' ? 'No filament visible' : 'Unable to detect' :
-    zones.every(z => z === 'present') ? 'Filament present' : zones.every(z => z === 'empty') ? 'No filament visible' :
-    zones.includes('unknown') ? 'Unclear view' : 'Partial coverage';
-  $('summary').style.color=!ok || zones.includes('unknown')?'#946000':s.runout?'#b62727':zones.length && zones.every(z=>z==='present')?'var(--green)':'inherit';
-  if ($('summary').textContent !== summary) $('summary').textContent = summary;
-  $('message').textContent = offline ? 'Reconnecting to StrandWatch…' : s.message;
-  $('score').textContent = result ? result.score + ' / 100' : '—';
-  $('fill').style.width = (result ? result.score : 0) + '%';
-  document.querySelectorAll('.zone .pill').forEach((el, i) => {
-    const z = zones[i];
-    badge(el, z ? z[0].toUpperCase() + z.slice(1) : '—', z);
+  const many=s?.config?.detector==='regions', directional=s?.config?.detector==='directional';
+  const vote=many?result?.vote:zones[0];
+  document.querySelector('.zones').hidden=document.querySelector('.meters').hidden=!directional;
+  $('method').textContent=!s?.config?'—':many?s.config.regions.length+' zones':directional?'Directional':'Single box';
+  $('ruleRow').hidden=!s?.config;
+  $('ruleDescription').textContent=directional?'In order · 3 zones':(many?(s.config.rule==='all'?'All empty':'Any one empty'):'Empty')+' · '+saved().seconds+' s';
+  const list=$('zoneList');
+  const count=directional || !s?.config ? 0 : many ? s.config.regions.length : 1;
+  if (list.children.length!==count) {
+    list.replaceChildren();
+    for (let i=0;i<count;i++) {
+      const row=document.createElement('div'),number=document.createElement('span');
+      row.className='zone zoneStatus';number.className='num';number.textContent=i+1;
+      row.append(number,'Zone '+(i+1),document.createElement('span'));list.append(row);
+    }
+  }
+  const summary=offline?'Server offline':!ok?'Unable to detect':!s.config?'Set up detection':s.runout?'Runout detected':!result || !zones.length?'Waiting for data':
+    !directional ? vote==='present'?'Filament present':vote==='partial'?'Strand partly visible':vote==='empty'?(many?'Empty zone detected':'No filament visible'):'Unable to detect' :
+    zones.every(z=>z==='present')?'Filament present':zones.every(z=>z==='empty')?'No filament visible':zones.includes('unknown')?'Unclear view':'Partial coverage';
+  $('summary').style.color=!ok?'var(--amber)':s.runout?'var(--red)':zones.includes('unknown')?'var(--amber)':zones.length && zones.every(z=>z==='present')?'var(--green)':'inherit';
+  if ($('summary').textContent!==summary) $('summary').textContent=summary;
+  $('message').textContent=offline?'Reconnecting to StrandWatch…':!s.config && ok?'Use a single box, 2–4 zones or directional tracking.':s.message;
+  $('score').textContent=result?result.score+' / 100':'—';
+  $('fill').style.width=(result?result.score:0)+'%';
+  document.querySelectorAll(directional?'.zones .zone .pill':'#zoneList .zone span:last-child').forEach((el,i)=>{
+    const z=zones[i];badge(el,z?z[0].toUpperCase()+z.slice(1):'Waiting',z);
   });
-  $('connection').textContent = offline ? 'Unknown' : !ok ? 'Disconnected' : imageFailed ? 'Preview unavailable' : 'Connected';
-  $('connection').style.color = ok && !imageFailed ? 'var(--green)' : 'var(--red)';
-  $('calibration').textContent = offline ? '—' : !s.config ? 'Not set' : /resolution changed/i.test(s.message) ? 'Needs update' : 'Set · ' + Number(s.config.width.toFixed(1)) + ' px';
+  $('connection').textContent=offline?'Unknown':!ok?'Disconnected':imageFailed?'Preview unavailable':'Connected';
+  $('connection').style.color=ok && !imageFailed?'var(--green)':'var(--red)';
+  const invalid=/resolution changed/i.test(s?.message);
+  const calibration=offline?'Unknown':!s?.config?'Not set':invalid?'Needs update':'Calibrated';
+  badge($('calibrated'),calibration,invalid?'amber':s?.config && !offline?'green':'');
+  $('calibration').textContent=calibration+(calibration==='Calibrated' && Number.isFinite(s.config.width)?' · '+Number(s.config.width.toFixed(1))+' px':'');
   $('jobRow').hidden = !['pause','sensor'].includes(mode) && !s?.job;
   $('job').textContent = offline ? '—' : s.job || 'No active print';
   if (s) historyList(s.events);
@@ -170,6 +509,18 @@ function draw() {
   const line = (x,y,u,v,color,weight) => {
     ctx.beginPath(); ctx.moveTo(x,y); ctx.lineTo(u,v); ctx.strokeStyle=color; ctx.lineWidth=weight; ctx.stroke();
   };
+  const many=frozen?multi():current.config?.detector==='regions';
+  if(many && (frozen || $('showZones').checked)) {
+    const boxes=frozen?[...regions]:current.config.regions;
+    if(frozen && drag) boxes[selected]=drag;
+    boxes.forEach(([l,t,r,b],i)=>{
+      const x=left+l*k,y=top+t*k;
+      const color=frozen?(i===selected?'#80f5df':'#e8edff'):({present:'#55f0b9',empty:'#ff937a'}[current.result?.zones[i]] || '#ffd35b');
+      ctx.strokeStyle=color;ctx.lineWidth=3;ctx.strokeRect(x,y,(r-l)*k,(b-t)*k);
+      ctx.fillStyle=color;ctx.fillRect(x,y,21,21);ctx.fillStyle='#0f2538';ctx.font='bold 13px system-ui';ctx.fillText(i+1,x+6,y+15);
+    });
+    return;
+  }
   const box = frozen ? (drag || region) : ($('showZones').checked && current.config?.region);
   if (box) {
     const [l,t,r,b]=box, x=left+l*k, y=top+t*k;
@@ -191,7 +542,7 @@ function draw() {
     return;
   }
   const {config,result} = current;
-  if (!$('showZones').checked || !config || config.detector==='single' || config.size[0]!==iw || config.size[1]!==ih) return;
+  if (!$('showZones').checked || !config || config.detector!=='directional' || !config.line || (config.size && (config.size[0]!==iw || config.size[1]!==ih))) return;
   const [a,b,c,e] = result?.line || config.line;
   const dx=(c-a)*k, dy=(e-b)*k, length=Math.hypot(dx,dy);
   if (!length) return;
@@ -219,52 +570,98 @@ function draw() {
 new ResizeObserver(draw).observe($('stage'));
 $('showZones').onchange=draw;
 
-async function loadFrame(refreeze=false) {
-  const s=statusData;
-  if (!s?.connected || offline || loading || (frozen && !refreeze)) return;
-  if (!refreeze && current?.frame === s.frame && !imageFailed) {
-    current=s; draw(); return;
+// Live, refresh and adjustment requests share the same image pipeline. An
+// adjustment always reuses the frozen frame, including before the first box.
+async function loadFrame(kind='live') {
+  const preview=kind==='preview', live=kind==='live';
+  const s=preview ? current : statusData;
+  if (!s?.connected || offline || busy || loading || frozen===live) return;
+  const tuning=live?saved():candidate();
+  const params=new URLSearchParams({frame:s.frame});
+  for (const id of imageFields) params.set(id,tuning[id]);
+  const src='./frame.jpg?'+params;
+  if (live && current && $('photo').getAttribute('src')===src) {
+    current=s; controls(); draw(); return;
   }
-  loading=true;
-  if (refreeze) controls();
+  const id=++imageRequest;
+  loading=!preview;
+  if (!live) controls();
   try {
     const img=new Image();
-    img.src='./frame.jpg?frame='+encodeURIComponent(s.frame);
+    img.src=src;
     await img.decode();
-    if (offline || !statusData.connected || s.camera!==statusData.camera || frozen!==refreeze) return;
+    if (id!==imageRequest || offline || !statusData.connected || s.camera!==statusData.camera || frozen===live) return;
+    const resized=frozen && ($('photo').naturalWidth!==img.naturalWidth || $('photo').naturalHeight!==img.naturalHeight);
     current=s; imageFailed=false;
-    img.id='photo';img.alt=$('photo').alt;
+    img.id='photo'; img.alt=$('photo').alt;
     $('photo').replaceWith(img);
-    $('stage').style.aspectRatio = Math.max(1.2,Math.min(2,img.naturalWidth/img.naturalHeight));
+    $('stage').style.aspectRatio=Math.max(1.2,Math.min(2,img.naturalWidth/img.naturalHeight));
     $('resolution').textContent=img.naturalWidth+' × '+img.naturalHeight;
-    if (refreeze) beginCalibration();
+    if (resized) {region=null;regions=[];selected=0;point=null;}
+    if (kind==='refresh') beginCalibration();
   } catch {
-    if (refreeze) fail('Could not refresh this image. Try Refreeze again.');
-    else if (!frozen) {current=null;imageFailed=true;}
-  } finally {loading=false; controls(); draw();}
+    if (id!==imageRequest) return;
+    if (!live) {
+      expired=true;
+      fail('Preview unavailable. Refresh the image to keep your adjustments and try a fresh frame.');
+    } else {current=null;imageFailed=true;}
+  } finally {
+    if (id===imageRequest) {
+      loading=previewPending=false;
+      if (settings() && !frozen && current && canEdit()) beginCalibration();
+      controls(); draw();
+    }
+  }
+}
+function abandonRequest() {
+  ++imageRequest;
+  clearTimeout(previewTimer);
+  loading=previewPending=false;
 }
 function fail(message) {
   $('fault').hidden=false; $('fault').textContent=message;
 }
 function beginCalibration() {
-  if (!canEdit() || !current) return;
+  if (!canEdit() || !current || !statusData.connected) return;
+  abandonRequest();
   if (!frozen) {
-    $('detector').value=current.config?.detector || 'single';
-    const line=current.config?.line;
+    setTuning(saved());
+    const config=statusData.config;
+    $('detector').value=config?.detector || 'single';
+    const line=config?.line;
     $('reverse').checked=!!line && (Math.abs(line[2]-line[0])>Math.abs(line[3]-line[1]) ? line[2]<line[0] : line[3]<line[1]);
-    region=current.config?.region || null;
+    const changed=config?.size && (config.size[0]!==$('photo').naturalWidth || config.size[1]!==$('photo').naturalHeight);
+    regions=changed ? [] : config?.regions?.map(r=>r.slice()) || [];
+    selected=0;
+    $('rule').value=config?.rule || 'all';
+    region=changed || multi() ? null : config?.region || null;
   }
-  drawing=$('detector').value==='single' && !region;anchor=drag=null;
+  drawing=$('detector').value!=='directional';anchor=drag=null;
   frozen=true;point=null;expired=false;$('fault').hidden=true;
-  controls();draw();canvas.focus({preventScroll:true});
+  controls();draw();
 }
 function cancelCalibration() {
+  abandonRequest();
   drawing=false;region=anchor=drag=null;
   frozen=false;point=null;expired=false;current=null;$('fault').hidden=true;
   controls();draw();
 }
+function route() {
+  const edit=settings();
+  root.classList.toggle('settings',edit);
+  $(edit?'settingsTab':'monitorTab').setAttribute('aria-current','page');
+  $(edit?'monitorTab':'settingsTab').removeAttribute('aria-current');
+  $('pageTitle').textContent=edit?'Detection settings':'Filament monitor';
+  $('history').hidden=$('detection').hidden=edit;
+  $('tuning').hidden=!edit;
+  if (edit && current && !frozen) beginCalibration();
+  if (document.scrollingElement.scrollTop) window.scrollTo(0,0);
+  if (!edit && frozen && !busy) {cancelCalibration();loadFrame();}
+  controls();draw();
+}
+window.addEventListener('hashchange',route);
 function pick(x,y) {
-  if (!frozen || busy || expired || drawing || $('detector').value==='single') return;
+  if (!frozen || !canEdit() || !statusData.connected || loading || expired || drawing || $('detector').value==='single') return;
   if (region && (x<region[0] || y<region[1] || x>=region[2] || y>=region[3])) {
     point=null;controls();draw();fail('Pick a point inside the detection box.');return;
   }
@@ -272,7 +669,9 @@ function pick(x,y) {
   $('fault').hidden=true;controls();draw();
 }
 $('detector').onchange=()=>{
-  drawing=$('detector').value==='single' && !region;
+  if(multi() && !regions.length && region) {regions=[region];selected=1;}
+  if(!multi() && !region && regions.length) region=regions[0];
+  drawing=$('detector').value!=='directional';
   anchor=drag=point=null;$('fault').hidden=true;controls();draw();
 };
 $('area').onclick=()=>{
@@ -287,9 +686,9 @@ function coords(event) {
   return [Math.max(0,Math.min(iw-1,x)),Math.max(0,Math.min(ih-1,y))];
 }
 canvas.onpointerdown=event=>{
-  if (!frozen || busy || expired || !event.isPrimary || event.button!==0) return;
+  if (!frozen || !canEdit() || !statusData.connected || expired || loading || !event.isPrimary || event.button!==0) return;
   if (!drawing) return pick(...coords(event));
-  canvas.setPointerCapture(event.pointerId);anchor=coords(event);drag=null;
+  canvas.setPointerCapture(event.pointerId);anchor=coords(event);drag=null;controls();
 };
 canvas.onpointermove=event=>{
   if (!anchor || !event.isPrimary) return;
@@ -300,10 +699,16 @@ canvas.onpointerup=event=>{
   if (!anchor || !event.isPrimary) return;
   canvas.onpointermove(event);anchor=null;
   if (drag[2]-drag[0]<48 || drag[3]-drag[1]<48) fail('Draw a larger box (at least 48 pixels per side).');
-  else {region=drag;drawing=false;$('fault').hidden=true;}
+  else {
+    if (multi()) {
+      regions[selected]=drag;
+      if (regions.length===1) selected=1;
+    } else {region=drag;drawing=$('detector').value==='single';}
+    $('fault').hidden=true;
+  }
   drag=null;controls();draw();
 };
-canvas.onpointercancel=()=>{anchor=drag=null;draw();};
+canvas.onpointercancel=()=>{anchor=drag=null;controls();draw();};
 canvas.onkeydown = event => {
   if (!frozen) return;
   const step=event.shiftKey ? 10 : 1;
@@ -314,12 +719,32 @@ canvas.onkeydown = event => {
   pick(Math.min(r-1,Math.max(l,(point?.x ?? Math.floor((l+r)/2))+delta[0])),
        Math.min(b-1,Math.max(t,(point?.y ?? Math.floor((t+b)/2))+delta[1])));
 };
-$('freeze').onclick=beginCalibration;
-$('again').onclick=()=>loadFrame(true);
-$('cancel').onclick=()=>{cancelCalibration();loadFrame();};
-$('save').onclick=()=>post('calibrate',{...point,detector:$('detector').value,region,reverse:$('reverse').checked,frame:current.frame});
-$('reset').onclick=()=>{if(confirm('Remove calibration for this camera? Detection will stop until you calibrate again.')) post('reset',{});};
-$('camera').onchange=()=>post('camera',{id:$('camera').value});
+$('freeze').onclick=()=>{location.hash='settings';};
+$('again').onclick=()=>{abandonRequest();loadFrame('refresh');};
+$('cancel').onclick=()=>{location.hash='monitor';};
+$('save').onclick=()=>{
+  if ($('save').disabled || !frozen || !current) return;
+  post('calibrate',{...point,detector:$('detector').value,region,regions,rule:$('rule').value,
+    reverse:$('reverse').checked,frame:current.frame,tuning:candidate()});
+};
+$('reset').onclick=()=>post('reset',{});
+// Cross-origin Mainsail frames may suppress window.confirm entirely.
+async function ask(message,action) {
+  if (window.self===window.top) return confirm(message);
+  const dialog=$('confirmation');
+  $('confirmText').textContent=message;
+  $('approve').textContent=action;
+  dialog.returnValue='';
+  dialog.showModal();
+  return new Promise(resolve=>dialog.onclose=()=>resolve(dialog.returnValue==='confirm'));
+}
+$('camera').onchange=async()=>{
+  const id=$('camera').value;
+  if (frozen && !await ask('Switch cameras and discard the unsaved calibration?', 'Switch camera')) {
+    $('camera').value=statusData.camera;return;
+  }
+  post('camera',{id});
+};
 let lastEvents, clip, timer;
 function historyList(events) {
   const key=JSON.stringify(events);
@@ -328,14 +753,14 @@ function historyList(events) {
   $('quiet').hidden=!!events.length;
   $('eventCount').textContent=events.length+' event'+(events.length===1?'':'s');
   $('events').replaceChildren(...events.map(event => {
-    const button=document.createElement('button');
+    const button=document.createElement(event.frames?'button':'div');
     button.className='event';
     const time=document.createElement('small'), title=document.createElement('span'), count=document.createElement('small');
     time.textContent=event.time; title.textContent=event.message;
     count.textContent=event.frames ? '▶  '+event.frames+' frames' : 'No clip';
     count.className='count';
     button.append(time,title,count);
-    button.disabled=!event.frames;
+    if(!event.frames) return button;
     button.onclick=()=>{
       clip=event;
       $('eventTitle').textContent=clip.message;
@@ -371,24 +796,27 @@ $('scrub').oninput=()=>{stop();showFrame(+$('scrub').value);};
 $('close').onclick=()=>$('player').close();
 $('player').onclose=stop;
 
-let alerts=false;
+let alerts=false, desktopAlerts=false;
 $('alerts').onclick=async()=>{
-  if (!alerts) {
-    if (!('Notification' in window) || !isSecureContext) return toast('Browser alerts require a supported browser on localhost or HTTPS.');
-    try {
-      if (await Notification.requestPermission()!=='granted') return toast('Allow notifications in your browser settings to enable alerts.');
-    } catch {return toast('This browser cannot enable notifications.');}
-  }
   alerts=!alerts;
+  desktopAlerts=false;
+  if (alerts && 'Notification' in window && isSecureContext) {
+    try {desktopAlerts=await Notification.requestPermission()==='granted';} catch {}
+  }
   $('alertLabel').textContent=alerts?'Alerts on':'Enable alerts';
   $('alerts').setAttribute('aria-pressed',String(alerts));
   $('alerts').classList.toggle('green',alerts);
-  toast(alerts?'Disconnect and runout alerts enabled while this tab stays open.':'Alerts off');
+  $('alertNote').hidden=!alerts;
+  $('alertNote').textContent=desktopAlerts?'Desktop alerts are on while this tab is open.':
+    'In-page alerts are on. Keep this tab open. Desktop notifications require HTTPS or localhost and browser permission.';
+  if (!alerts) toast('Alerts off');
 };
 function notify(message) {
   if (!alerts) return;
   const title=statusData?.mode==='demo'?'StrandWatch · Demo':'StrandWatch';
-  try {new Notification(title,{body:message});} catch {toast(title+': '+message);}
+  $('alertNote').hidden=false;$('alertNote').textContent=message;
+  toast(message);
+  if(desktopAlerts) try {new Notification(title,{body:message});} catch {desktopAlerts=false;}
 }
 let pollTimer, requestId=0;
 async function poll() {
@@ -407,18 +835,20 @@ async function poll() {
         if (/runout|strand lost|check filament|unclear view|unavailable|disconnect|camera frozen|camera or printer delayed/i.test(event.message) &&
             !prior.events.some(old=>old.id===event.id) && (s.connected || /runout/i.test(event.message))) notify(event.message);
       }
-      if (prior.camera!==s.camera || prior.mode!==s.mode || s.frame<prior.frame) {
+      if (prior.camera!==s.camera || prior.mode!==s.mode || s.frame<prior.frame ||
+          prior.calibration_id!==s.calibration_id || (frozen && (s.edit_lock || !s.connected))) {
         cancelCalibration();imageFailed=false;
       }
     }
     offline=false;
-    if (!s.connected && !frozen) current=null;
+    if (!s.connected) current=null;
+    if (settings() && !frozen && current && canEdit()) beginCalibration();
     render(s);loadFrame();
   } catch {
     if (id!==requestId) return;
     if (!offline && statusData) notify('StrandWatch server disconnected');
     offline=true;
-    if (!frozen) current=null;
+    cancelCalibration();
     render(statusData);
   } finally {
     if (id===requestId) pollTimer=setTimeout(poll,offline?2400:550);
@@ -426,6 +856,18 @@ async function poll() {
 }
 async function post(action,data) {
   if (!canEdit()) return;
+  if (action==='calibrate' || action==='reset') {
+    const clear=action==='reset', prior=statusData;
+    data.calibration_id=prior.calibration_id;
+    if (prior.sensor_pause) {
+      if (!await ask((clear?'Clear calibration and stop detection':'Save this calibration')+' and disable auto-pause? Automatic pausing will stay disarmed until you validate and approve the exact saved calibration on the host.', 'Disable auto-pause')) return;
+      data.disarm=true;
+    } else if (clear && !await ask('Clear calibration for this camera? Detection will stop until you calibrate again.', 'Clear setup')) return;
+    if (!canEdit() || prior.camera!==statusData.camera || prior.calibration_id!==statusData.calibration_id ||
+        prior.sensor_pause!==statusData.sensor_pause || (!clear && (!frozen || data.frame!==current?.frame))) {
+      toast('Status changed. Review the current calibration and try again.'); return;
+    }
+  }
   busy=true;controls();clearTimeout(pollTimer);requestId++;
   $('fault').hidden=true;
   try {
@@ -433,15 +875,22 @@ async function post(action,data) {
     const result=await response.json();
     if (!response.ok || !result.ok) {
       if (action==='calibrate' && /expir|too old|stale/i.test(result.error)) {
-        expired=true;fail('Frame expired. Select Refreeze and click the filament again.');
+        expired=true;fail('Frame expired. Refresh the image to keep editing.');
       } else fail(result.error || 'Could not apply this change.');
       return;
     }
     cancelCalibration();
-    toast({camera:'Camera selected',reset:'Calibration cleared',calibrate:'Calibration saved'}[action]);
+    if (action!=='camera' && settings()) location.hash='monitor';
+    toast(data.disarm ? 'Auto-pause disabled. Validate before approving again.' : {camera:'Camera selected',reset:'Calibration cleared',calibrate:'Calibration saved'}[action]);
   } catch {fail('Could not verify the change. Check the connection and current settings.');}
-  finally {busy=false;controls();poll();}
+  finally {
+    busy=false;
+    if (!settings() && frozen) cancelCalibration();
+    controls();poll();
+  }
 }
+setTuning(defaults);
+route();
 poll();
 </script>
 </body>

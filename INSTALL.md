@@ -2,6 +2,13 @@
 
 Use a regular Linux account with Python 3.10+, venv/pip support, Git and a working systemd user session (for example, Raspberry Pi OS Bookworm). Log in directly as that user over SSH. Run setup while idle. No root access, global pip install or change to Klipper, Mainsail, Moonraker or the printer is needed.
 
+## Pick an installation
+
+- **Try it first:** run the [synthetic demo](README.md#try-the-demo-without-a-printer). No printer required.
+- **Monitor a camera:** follow the installer below, open Settings, draw the box and save. No Klipper restart.
+- **Replace a filament switch:** follow the [native sensor guide](klipper/README.md). A single box and either multi-zone rule can call the same PAUSE macro after supervised validation. The installer never grants new pause permission. Existing local approval for an unchanged calibration is preserved.
+- **Embed Monitor + Settings:** optional [Mainsail integration](integrations/mainsail/README.md) with --mainsail. No changes to Mainsail's compiled assets. Requires nginx setup and trusted clients.
+
 ## Install and connect
 
 ```sh
@@ -33,9 +40,11 @@ cd ~/StrandWatch
 ./install.sh --camera 'http://127.0.0.1/webcam/?action=snapshot' --moonraker http://127.0.0.1:7125
 ```
 
-Both options are independent. Repeat `--camera` for more cameras. Each install replaces the generated settings; rerun without options to restore defaults.
+For an existing [native Klipper extension](klipper/README.md), use ./install.sh --sensor --camera 'http://127.0.0.1/webcam/?action=snapshot' with the correct camera URL. This starts in monitor mode and allows first calibration in the dashboard. It does not install the Klipper module or restart Klipper. Native mode supports exactly one camera.
 
-**Pause is never installed.** First calibrate the exact snapshot URL, test detection while idle, observe a supervised monitor-only print and independently verify Klipper PAUSE behavior and Moonraker access. If you want to allow actual pause requests, stop the service and opt in for one foreground run with exactly one calibrated camera:
+For standalone monitoring, both URL options are independent. Repeat `--camera` for more cameras. Each install replaces the generated settings; rerun without options to restore defaults.
+
+**Standalone Moonraker pause is never installed by default.** First calibrate the exact snapshot URL, test detection while idle, observe a supervised monitor-only print and independently verify Klipper PAUSE behavior and Moonraker access. If you want to allow actual pause requests, stop the service and opt in for one foreground run with exactly one calibrated camera:
 
 ```sh
 cd ~/StrandWatch
@@ -67,4 +76,4 @@ Use Mainsail's Update Manager **instead of** the pull above. Stop StrandWatch fi
 
 ## Uninstall
 
-Remove any optional Moonraker section and restart Moonraker while idle. Stop any foreground run. From the checkout, run `./uninstall.sh` as the installing user. It stops, disables and removes only the generated user service. The checkout (including .venv) and data directory are retained; remove them manually only if no longer needed. If you enabled lingering solely for this service, undo it with `loginctl disable-linger "$USER"`.
+Undo the [Mainsail integration](integrations/mainsail/README.md) and [Klipper extension](klipper/README.md) first if installed. Disable local approval with ./protect.sh disable before uninstalling a protected native service. Remove any optional Moonraker section and restart Moonraker while idle. Stop any foreground run. From the checkout, run `./uninstall.sh` as the installing user. It stops, disables and removes only the generated user service. The checkout (including .venv) and data directory are retained; remove them manually only if no longer needed. If you enabled lingering solely for this service, undo it with `loginctl disable-linger "$USER"`.

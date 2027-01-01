@@ -1,0 +1,16 @@
+[
+  {
+    "title": "StrandWatch",
+    "href": "/strandwatch/",
+    "target": "_self",
+    "position": 25,
+    "icon": "M3 2H21V5H3ZM3 19H21V22H3ZM6 6H18V8H6ZM6 10H18V12H6ZM6 14H18V16H6ZM16 16H18V18H16Z"
+  },
+  {
+    "title": "StrandWatch Settings",
+    "href": "/strandwatch/#settings",
+    "target": "_self",
+    "position": 26,
+    "icon": "M3 5H7V3H9V9H7V7H3ZM11 5H21V7H11ZM3 11H13V13H3ZM15 9H17V11H21V13H17V15H15ZM3 17H7V15H9V21H7V19H3ZM11 17H21V19H11Z"
+  }
+]

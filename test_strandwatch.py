@@ -126,6 +126,15 @@ class DashboardTests(unittest.TestCase):
         base = f'http://127.0.0.1:{server.server_port}'
         with urlopen(base + '/api/status') as response:
             self.assertEqual(json.load(response)['mode'], 'monitor')
+            self.assertIn("frame-ancestors 'none'",response.headers['Content-Security-Policy'])
+        server.mainsail=True
+        with urlopen(base + '/') as response:
+            self.assertIn("frame-ancestors 'self'",response.headers['Content-Security-Policy'])
+        with urlopen(base + '/frame.jpg?frame=1&brightness=80&contrast=115&sharpness=125') as response:
+            self.assertNotEqual(response.read(), self.watch.frames[1])
+        with self.assertRaises(HTTPError) as bad:
+            urlopen(base + '/frame.jpg?frame=1&brightness=160')
+        self.assertEqual(bad.exception.code,400)
         with self.assertRaises(HTTPError) as error:
             urlopen(base + '/api/reset', data=b'{}')
         self.assertEqual(error.exception.code, 403)

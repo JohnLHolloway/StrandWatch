@@ -59,7 +59,9 @@ def discover(base, urls):
 
 class Guard:
     """Require fresh evidence from a single active print. Never infer motion from absence."""
-    def __init__(self):
+    def __init__(self, seconds=3, arm_frames=3):
+        self.seconds, self.arm_frames = seconds, arm_frames
+        self.clear_windows = {}
         self.job = None
         self.armed = False
         self.good = self.missing = self.uncertain = 0
@@ -68,22 +70,28 @@ class Guard:
         self.empty_since = None
         self.confirmed = False
 
+    def reset(self):
+        self.__init__(self.seconds, self.arm_frames)
+
     def interrupt(self):
         # A duplicate is not fresh evidence, even before the camera timeout.
         self.empty_since = None
+        self.clear_windows.clear()
         self.good = self.missing = 0
 
-    def single(self, job, state, now):
+    def single(self, job, state, now, empty_ids=None):
         if not job or self.job != job or (self.last is not None and now-self.last > 1.5):
-            self.__init__()
+            self.reset()
         self.job, self.last = job, now
         if not job:
             return None
+        if state != 'empty':
+            self.clear_windows.clear()
         if state == 'present':
             self.empty_since = None
             self.confirmed = False
             self.good += 1
-            if self.good >= 3:
+            if self.good >= self.arm_frames:
                 self.armed = True
             return None
         self.good = 0
@@ -92,14 +100,17 @@ class Guard:
             return None
         if state != 'empty':
             previous = self.armed
-            self.__init__()
+            self.reset()
             return 'uncertain' if previous else None
         if not self.armed:
             return None
-        if self.empty_since is None:
-            self.empty_since = now
-        if now - self.empty_since >= 3:
-            self.__init__()
+        # ANY requires one continuously empty zone, not a series of
+        # unrelated gaps that alternate between different zones.
+        ids = (0,) if empty_ids is None else empty_ids
+        self.clear_windows = {i:self.clear_windows.get(i,now) for i in ids}
+        self.empty_since = min(self.clear_windows.values(), default=now)
+        if now - self.empty_since >= self.seconds:
+            self.reset()
             self.job, self.last, self.confirmed = job, now, True
             return 'runout'
         return None
@@ -108,18 +119,19 @@ class Guard:
         if len(zones) == 1:
             return self.single(job, zones[0], now)
         if not job or job != self.job or (self.last is not None and now - self.last > 3):
-            self.__init__()
+            self.reset()
         self.job, self.last = job, now
         if not job:
             return None
         if self.phase and now - self.started > 120:
-            self.__init__()
+            self.reset()
             return 'timeout'
         pattern = ''.join({'present': 'P', 'empty': 'E'}.get(z, '?') for z in zones)
         if pattern == 'PPP':
+            self.confirmed = False
             self.good += 1
             self.missing = self.phase = self.uncertain = 0
-            if self.good >= 3:
+            if self.good >= self.arm_frames:
                 self.armed = True
             return None
         self.good = 0
@@ -129,7 +141,9 @@ class Guard:
             self.missing += 1
             if self.missing >= (3 if self.phase == 2 else 6):
                 event = 'runout' if self.phase == 2 else 'lost'
-                self.__init__()
+                self.reset()
+                self.confirmed = event == 'runout'
+                self.job, self.last = job, now
                 return event
             return None
         self.missing = 0
@@ -143,15 +157,15 @@ class Guard:
             # The tip can partially cover a scan band for several seconds.
             self.uncertain += 1
             if self.uncertain >= 40:
-                self.__init__()
+                self.reset()
                 return 'uncertain'
         elif pattern in ('PPE', 'PEE', 'EPE', 'PEP') or pattern == 'EPP':
-            self.__init__()
+            self.reset()
             return 'direction'
         else:
             self.uncertain += 1
             if self.uncertain >= 4:
-                self.__init__()
+                self.reset()
                 return 'uncertain'
         return None
 
