@@ -1,6 +1,6 @@
 # StrandWatch on a Raspberry Pi
 
-Use a regular Linux account with Python 3.10+, venv/pip support, Git and a working systemd user session (for example, Raspberry Pi OS Bookworm). Log in directly as that user over SSH. Run setup while idle. No root access, global pip install or change to Klipper, Mainsail, Moonraker or the printer is needed.
+Use a regular Linux account with Python 3.10+, venv/pip support, Git and a working systemd user session (for example, Raspberry Pi OS Bookworm). Log in directly as that user over SSH. Run setup while idle. The standalone monitor requires no root access, global pip install or changes to Klipper, Mainsail, Moonraker or the printer. The optional integrations below require additional setup.
 
 ## Pick an installation
 
@@ -10,6 +10,10 @@ Use a regular Linux account with Python 3.10+, venv/pip support, Git and a worki
 - **Embed Monitor + Settings:** optional [Mainsail integration](integrations/mainsail/README.md) with --mainsail. No changes to Mainsail's compiled assets. Requires nginx setup and trusted clients.
 
 ## Install and connect
+
+For the [v1.0.0 download](https://github.com/JohnLHolloway/StrandWatch/releases/tag/v1.0.0), extract the ZIP, enter the extracted folder and run `bash install.sh`. If your extractor removed executable permissions, run `chmod +x install.sh uninstall.sh protect.sh` first. Keep this directory in place. Git and Moonraker updates require the checkout method below instead.
+
+To follow the main branch:
 
 ```sh
 git clone https://github.com/JohnLHolloway/StrandWatch.git ~/StrandWatch

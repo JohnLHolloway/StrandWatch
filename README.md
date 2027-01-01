@@ -4,7 +4,7 @@
 
 Turn a webcam into a virtual filament runout sensor. Draw one box around loaded filament or combine two to four independent zones. Tune the live image and timing, review events, then opt into your existing Klipper PAUSE macro. No GPIO, cloud account or trained model. Monitoring runs locally on the Pi, even with the dashboard closed.
 
-**Experimental beta.** Monitor-only by default. Tested with simulated camera frames and mocked printer responses, not validated on a physical print. This is not jam detection or a safety device.
+**[Download v1.0.0](https://github.com/JohnLHolloway/StrandWatch/releases/tag/v1.0.0)** · New installations start in monitor-only mode. Live filament presence and Mainsail integration have been verified. Automatic pausing has been tested with simulated runouts, not a physical runout during a print. Validate your setup under supervision before enabling it. This is not jam detection or a safety device.
 
 ![Monitor with two zones on a synthetic camera](docs/monitor.png)
 

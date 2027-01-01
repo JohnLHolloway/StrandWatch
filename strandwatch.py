@@ -19,7 +19,7 @@ import demo
 from monitor import Guard, discover, pause, printer, snapshot, request
 from vision import analyze, calibrate, learn_box, learn_regions
 
-VERSION = '0.7.0-beta.1'
+VERSION = '1.0.0'
 DEFAULTS = dict(brightness=100, contrast=100, sharpness=100, seconds=3, arm_frames=3)
 LIMITS = dict(brightness=(60,140), contrast=(60,160), sharpness=(0,200), seconds=(2,10), arm_frames=(3,10))
 FILTERS = dict(brightness=ImageEnhance.Brightness, contrast=ImageEnhance.Contrast,
