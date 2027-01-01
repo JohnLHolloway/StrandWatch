@@ -5,8 +5,11 @@ The obscured background is estimated from its two neighbours, never learned
 from subsequent frames. A strand leaving the entire view is indistinguishable
 from a missing strand; these measurements alone cannot establish runout.
 """
+from collections import Counter
 from math import hypot
 from statistics import median
+
+from PIL import Image
 
 
 def _rgb(values):
@@ -197,8 +200,8 @@ def _outside(pixels, swap, v, u, r, across, width, ref, color, fixed=()):
     margin = round(width*2)
     for start, stop in ((0, u-r+margin), (u+r-margin, across)):
         row = _row(pixels, swap, v, start, stop)
-        for a, b in _runs(row, ref, 40):
-            if 0.6*width <= b-a <= 1.7*width and _distance(_rgb(row[a:b]), color) < 55:
+        for a, b in _runs(row, ref, 18 if color is None else 40):
+            if 0.6*width <= b-a <= 1.7*width and (color is None or _distance(_rgb(row[a:b]), color) < 55):
                 # Only a NEW strand-like band is evidence of lateral motion.
                 # Spool edges can flicker across the run-width threshold.
                 mid = start + (a+b)//2
@@ -212,13 +215,13 @@ def _fixed_edges(pixels, swap, v, start, stop, across, ref, color):
     fixed = []
     for origin, end in ((0, start), (stop, across)):
         row = _row(pixels, swap, v, origin, end)
-        for a, b in _runs(row, ref, 32):
-            if b-a >= 2 and _distance(_rgb(row[a:b]), color) < 55:
+        for a, b in _runs(row, ref, 18 if color is None else 32):
+            if b-a >= 2 and (color is None or _distance(_rgb(row[a:b]), color) < 55):
                 fixed.append([origin+a, origin+b])
     return fixed
 
 
-def learn_box(image, region):
+def learn_box(image, region, *, auto=False):
     """Learn a single crossing without a seed click or an empty reference."""
     if (not isinstance(region, list) or len(region) != 4 or
             any(type(i) is not int for i in region)):
@@ -237,7 +240,8 @@ def learn_box(image, region):
             v = v0 + (v1-v0)* (i+2)//17
             row = _row(pixels, swap, v, u0, u1)
             bg = _rgb(row)
-            runs = [(a,b) for a,b in _runs(row, bg, 32) if b-a >= 2]
+            threshold = max(16, .43 * max(_distance(c,bg) for c in row)) if auto else 32
+            runs = [(a,b) for a,b in _runs(row, bg, threshold) if b-a >= 2]
             if len(runs) != 1:
                 break
             a, b = runs[0]
@@ -245,7 +249,7 @@ def learn_box(image, region):
             if width < 3 or min(a, len(row)-b) < width or width > len(row)/4:
                 break
             color = _rgb(row[a+width//4:b-width//4])
-            if _distance(bg, color) < 48 or max(bg) < 22 or min(bg) > 247:
+            if _distance(bg, color) < (32 if auto else 48) or max(bg) < 22 or min(bg) > 247:
                 break
             centers.append((v, u0+(a+b-1)/2))
             samples.append([v, bg])
@@ -261,10 +265,14 @@ def learn_box(image, region):
         config = dict(detector='single', region=region, size=list(image.size), swap=swap,
                       samples=samples, color=_rgb(colors), band=width,
                       width=width/hypot(1,slope), line=_line(swap,v0,v1-1,slope,intercept))
-        if _single(image, config)['zones'] == ['present']:
+        if auto or _single(image, config)['zones'] == ['present']:
             across = image.height if swap else image.width
             config['fixed_edges'] = [_fixed_edges(pixels, swap, v, u0, u1, across, bg,
-                                                  config['color']) for v, bg in samples]
+                                                  None if auto else config['color']) for v, bg in samples]
+            if auto:
+                config['auto'] = True
+                if analyze(image, config)['zones'] != ['present']:
+                    continue
             candidates.append((abs(slope), config))
     if not candidates:
         raise ValueError('Box one clear strand with plain, well-lit space on both sides. Avoid hardware and shadows.')
@@ -308,13 +316,13 @@ def _single(image, config):
     return dict(zones=[state], score=round(100*matches/len(config['samples'])))
 
 
-def learn_regions(image, regions, rule):
+def learn_regions(image, regions, rule, *, auto=False):
     if not isinstance(regions, list) or not 2 <= len(regions) <= 4 or rule not in ('all', 'any'):
         raise ValueError('Choose a rule and draw two to four zones')
     boxes = []
     for i, region in enumerate(regions):
         try:
-            box = learn_box(image, region)
+            box = learn_box(image, region, auto=auto)
         except ValueError as exc:
             raise ValueError(f'Zone {i+1}: {exc}') from exc
         l,t,r,b = region
@@ -322,6 +330,7 @@ def learn_regions(image, regions, rule):
             raise ValueError('Draw separate zones without overlap')
         boxes.append(box)
     return dict(detector='regions', size=list(image.size), boxes=boxes, rule=rule,
+                **({'auto': True} if auto else {}),
                 line=boxes[0]['line'], width=boxes[0]['width'],
                 region=[fn(row[i] for row in regions) for i,fn in enumerate((min,min,max,max))])
 
@@ -338,10 +347,146 @@ def region_vote(states, rule):
     return 'partial'
 
 
+def exposure(image):
+    # Sample the scene, not just the filament. Preserve headroom and avoid
+    # clipping away weak edges with a smooth roll-off at both ends.
+    sample = sorted(image.convert('L').resize((64, 36), Image.Resampling.BOX).tobytes())
+    mid = sample[len(sample)//2]
+    spread = sample[-116] - sample[115]
+    brightness = min(125, max(80, round(100 * (128 + 0.5*(mid-128)) / max(1, mid))))
+    contrast = 100 + max(0, round((160-spread) / 4))
+    pivot = max(1, min(254, mid))
+    center = max(1, min(254, pivot * brightness/100))
+    def curve(x):
+        distance = abs(x-pivot)
+        span, room = (pivot, center) if x < pivot else (255-pivot, 255-center)
+        gain = contrast/100
+        # Monotone rational curve: same slope on either side of the pivot.
+        delta = gain*distance / (1 + (gain*span/room - 1)*distance/span)
+        return round(center + (-delta if x < pivot else delta))
+    return image.point([curve(i) for i in range(256)] * 3), brightness, contrast
+
+
+def _weak_offsets(row, width, center, bg):
+    # Veto very faint bands that a presence threshold would erase. Compare
+    # the central half-width with both flanks, including chromatic changes.
+    half = max(1, round(width/4))
+    for x in range(width, len(row)-width+1, half):
+        core = _rgb(row[x-half:x+half])
+        side = min(2*half, width//2)
+        left = _rgb(row[x-width:x-width+side])
+        right = _rgb(row[x+width-side:x+width])
+        for channel, (l,c,r) in enumerate(zip(left,core,right)):
+            if (c-l >= 3 and c-r >= 3) or (l-c >= 3 and r-c >= 3):
+                # A real band repeats in the same channel and polarity at a
+                # consistent offset, unlike isolated compression artifacts.
+                offset = round((x-center)/half)
+                yield channel, c > l, offset
+                yield channel, c > l, offset+1
+                # A stronger faint band may have moved or changed angle.
+                if min(abs(c-l), abs(c-r), abs(c-bg[channel])) >= 6:
+                    yield channel, c > l, None
+
+
+def _band(row, bg, width):
+    # Find both edges at a fraction of the actual peak, irrespective of hue
+    # or polarity. Require a quiet background on both sides of the band.
+    peak = max(_distance(p, bg) for p in row)
+    if peak < 29:
+        return None
+    runs = [(a,b) for a,b in _runs(row, bg, max(15, peak*.43)) if b-a >= 2]
+    if len(runs) != 1:
+        return None
+    a,b = runs[0]
+    if min(a,len(row)-b) < width or not .62*width <= b-a <= 1.50*width:
+        return None
+    quarter = (b-a)//4
+    if _distance(_rgb(row[a+quarter:b-quarter]), bg) < 29:
+        return None
+    return a,b
+
+
+def _auto_measure(image, adjusted, config):
+    """Raw pixels independently veto absence, even if the preview looks blank."""
+    swap, width = config['swap'], config['band']
+    l,t,r,b = config['region']
+    start, stop, across = (t,b,image.height) if swap else (l,r,image.width)
+    pixels, enhanced = image.load(), adjusted.load()
+    hits, widths, separations, clear = [], [], [], 0
+    x,y,x2,y2 = config['line']
+    expected = (y2-y)/(x2-x) if swap else (x2-x)/(y2-y)
+    faint = Counter()
+    for i,(v,ref) in enumerate(config['samples']):
+        raw = _row(pixels,swap,v,start,stop)
+        bg = _rgb(raw)
+        gain = (sum(bg)+30)/(sum(ref)+30)
+        if (max(bg) < 22 or min(bg) > 242 or not .65 <= gain <= 1.42 or
+                _distance(bg,[gain*c for c in ref]) > 18):
+            continue
+        row = _row(enhanced,swap,v,start,stop)
+        band = _band(row,_rgb(row),width)
+        if band is not None:
+            a,end = band
+            q = (end-a)//4
+            diff = _distance(_rgb(raw[a+q:end-q]),bg)
+            if diff >= 24:
+                hits.append((v,start+(a+end-1)/2))
+                widths.append(end-a)
+                separations.append(diff)
+            continue
+        # Empty is a much stronger claim than failing to recognize a strand.
+        if _distance(bg,ref) > 18 or max(_distance(c,bg) for c in raw) > 15:
+            continue
+        center = (y+expected*(v-x) if swap else x+expected*(v-y)) - start
+        # A flat scene with a small but distinct stripe is not blank.
+        if raw.count(tuple(bg)) >= .65*len(raw) and any(
+                end-a >= 2 for a,end in _runs(raw, bg, 1)):
+            continue
+        faint.update(set(_weak_offsets(raw,width,center,bg)))
+        if not _outside(pixels,swap,v,(start+stop)//2,(stop-start)//2,across,width,
+                        bg,None,config['fixed_edges'][i]):
+            clear += 1
+    n = len(hits)
+    state, measured, separation = 'unknown', None, None
+    if n >= 11:
+        slope, intercept = _fit(hits)
+        if abs(slope-expected) <= .20 and all(abs(slope*v+intercept-u) <= max(2,width*.35) for v,u in hits):
+            state = 'present'
+            measured = round(median(widths)/hypot(1,slope),1)
+            separation = round(median(separations))
+    elif n and n+clear >= 12:
+        state = 'partial'
+    elif clear == len(config['samples']) and max(faint.values(),default=0) < 8:
+        state = 'empty'
+    return state, round(100*n/len(config['samples'])) if state != 'unknown' else 0, separation, measured
+
+
+def evaluate_auto(image, config):
+    adjusted, brightness, contrast = exposure(image)
+    boxes = config.get('boxes', [config])
+    votes = [_auto_measure(image,adjusted,box) for box in boxes]
+    zones = [v[0] for v in votes]
+    result = dict(zones=zones,score=round(sum(v[1] for v in votes)/len(votes)))
+    if len(votes)>1:
+        result['vote'] = region_vote(zones,config['rule'])
+    separation = width = None
+    if all(z == 'present' for z in zones):
+        separation = min(v[2] for v in votes)
+        width = round(median(v[3] for v in votes),1)
+        label = 'Excellent' if separation >= 80 else 'Good' if separation >= 45 else 'Limited'
+    else:
+        label = 'No strand' if all(z == 'empty' for z in zones) else 'Uncertain'
+    result['quality'] = dict(label=label,separation=separation,width=width,
+                             brightness=brightness,contrast=contrast)
+    return adjusted, result
+
+
 def analyze(image, config):
     """Report one presence vote or legacy directional zones in full-frame coordinates."""
     if image.mode != 'RGB' or list(image.size) != config['size']:
         raise ValueError('Image format or resolution changed; recalibrate')
+    if config.get('auto'):
+        return evaluate_auto(image, config)[1]
     if config.get('detector') == 'regions':
         votes = [_single(image, box) for box in config['boxes']]
         states = [v['zones'][0] for v in votes]

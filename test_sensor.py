@@ -88,6 +88,19 @@ class NativeTests(unittest.TestCase):
         self.feed(1,tip=240)
         self.assertEqual(self.commands,['PAUSE'])
 
+    def test_autovision_spool_change_uncertainty_and_rearm(self):
+        self.watch.config = learn_box(frame(), [95,60,225,180], auto=True)
+        self.feed(4)
+        self.feed(5,color='white')
+        self.assertTrue(self.sensor.armed)
+        self.feed(2,color=(198,208,218))
+        self.assertFalse(self.sensor.armed)
+        self.feed(9,tip=240)
+        self.assertEqual(self.commands,[])
+        self.feed(4,color='white')
+        self.feed(9,tip=240)
+        self.assertEqual(self.commands,['PAUSE'])
+
     def test_native_replay_pause_once_no_resume(self):
         self.printer.add_object.assert_called_once_with(OBJECT, self.sensor)
         self.feed(3)

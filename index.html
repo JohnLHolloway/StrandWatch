@@ -105,6 +105,11 @@ input[type=checkbox]{width:17px;height:17px;margin:0}
 .health,.sectionBreak{border-top:1px solid var(--line);padding-top:16px}
 .health b{font-weight:600;text-align:right;overflow-wrap:anywhere;max-width:65%}
 .health span{color:var(--muted)}
+#quality{grid-column:1/-1}
+#quality dl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));margin:0;gap:8px}
+#quality dl div{background:var(--soft);padding:9px 12px;border-radius:9px}
+#quality dt{color:var(--muted);font-size:.82rem}
+#quality dd{font-size:1.08rem;font-weight:650;font-variant-numeric:tabular-nums;margin:2px 0 0}
 #history,#protection{margin-top:var(--gap)}
 #history .bar{border-bottom:1px solid var(--line)}
 #eventCount{font-size:.86rem}
@@ -129,6 +134,13 @@ button.event .count{color:var(--blue);font-weight:600}
 #save{margin-left:auto}
 #reset{font-weight:500}
 #resetAdjustments{color:var(--blue)}
+#processingOptions{display:grid;grid-template-columns:1.15fr 1fr;gap:8px}
+#processingOptions button{flex-direction:column;gap:3px;padding:10px 4px;min-width:0}
+#processingOptions button[aria-pressed=true]{border-color:var(--blue)}
+#processingOptions small{font-size:.79rem;font-weight:500}
+#processingOptions [aria-pressed=true] small{color:inherit}
+#processingOptions button:disabled{opacity:1}
+#processingOptions button[aria-pressed=false]:disabled{opacity:.6}
 .range{display:grid;gap:3px}
 output{color:var(--blue);font-size:.88rem;font-weight:620}
 input[type=range]{width:100%;min-width:0;cursor:pointer;margin:0;height:23px}
@@ -239,21 +251,44 @@ dialog::backdrop{background:#10223388;backdrop-filter:blur(3px)}
 <div><p id="summary" aria-live="polite">Checking feed…</p><p class="muted" id="message"></p></div>
 <div class="meters" hidden><div class="row apart"><span class="caption">Detection score</span><b id="score">—</b></div><div class="meter"><div id="fill" style="width:0"></div></div></div>
 <div class="zones" hidden><div class="zone"><span class="num">1</span>Upstream<span class="pill">—</span></div><div class="zone"><span class="num">2</span>Middle<span class="pill">—</span></div><div class="zone"><span class="num">3</span>Downstream<span class="pill">—</span></div></div>
-<div id="zoneList" aria-label="Zone readings"></div><div class="health"><div class="row apart" id="ruleRow" hidden><span>Runout rule</span><b id="ruleDescription"></b></div><div class="row apart"><span>Detection</span><b id="method">Single box</b></div><div class="row apart"><span>Camera</span><b id="connection">Connecting</b></div><div class="row apart"><span>Calibration</span><b id="calibration">—</b></div><div class="row apart" id="jobRow" hidden><span>Print</span><b id="job"></b></div></div></section>
+<div id="zoneList" aria-label="Zone readings"></div>
+<div id="quality" class="stack sectionBreak" hidden>
+<div class="row apart flow"><h2>Live confidence</h2><span id="qualityLabel" class="pill"></span></div>
+<dl>
+<div><dt>RGB separation</dt><dd id="separation"></dd></div>
+<div><dt>Strand width</dt><dd id="strandWidth"></dd></div>
+<div><dt>Brightness</dt><dd id="liveBrightness"></dd></div>
+<div><dt>Contrast</dt><dd id="liveContrast"></dd></div>
+</dl>
+<small>Confidence describes strand visibility, not the probability of runout. Higher separation means more contrast with the background.</small>
+</div>
+<div class="health"><div class="row apart"><span>Processing</span><b id="processingMode">—</b></div><div class="row apart" id="ruleRow" hidden><span>Runout rule</span><b id="ruleDescription"></b></div><div class="row apart"><span>Detection</span><b id="method">Single box</b></div><div class="row apart"><span>Camera</span><b id="connection">Connecting</b></div><div class="row apart"><span>Calibration</span><b id="calibration">—</b></div><div class="row apart" id="jobRow" hidden><span>Print</span><b id="job"></b></div></div></section>
 <section class="card panel" id="tuning" hidden>
 <div class="stack detection">
 <div class="row apart flow"><h2><svg aria-hidden="true"><use href="#sliders"/></svg>Calibration</h2><span class="pill" id="calibrated">Not set</span></div>
-<p id="editHint">Keep filament loaded. Saving recalibrates detection using the frozen image, selected area and settings.</p>
+<p id="editHint">Editing starts when a camera frame is available.</p>
+<p><strong>Keep filament loaded.</strong> StrandWatch learns the strand, not an empty view. Make sure it stands out against a plain background before saving.</p>
 </div>
 <div class="stack sectionBreak">
-<div class="row apart flow"><h2>Image adjustments</h2><button id="resetAdjustments" class="plain" disabled>Reset adjustments</button></div>
-<p>Adjust the preview to separate the strand from its background. 100% is neutral. This won’t change the camera itself.</p>
+<div class="row apart flow"><h2 id="processingTitle">Image processing</h2><span class="pill" id="manualOnly" hidden>Manual only</span></div>
+<div id="processingOptions" role="group" aria-labelledby="processingTitle">
+<button id="autoVision" aria-pressed="true" disabled>AutoVision<small>Recommended</small></button>
+<button id="manual" aria-pressed="false" disabled>Manual<small>Use sliders</small></button>
+</div>
+<div id="autoHint" class="stack">
+<p>AutoVision adjusts brightness and contrast across the frame to compensate for moderate lighting changes. Each box detects local contrast without relying on a specific filament color.</p>
+<small>The preview shows image adjustments only. Check live confidence in Monitor after saving.</small>
+</div>
+<div id="manualAdjustments" class="stack" hidden>
+<p>Adjust the preview to separate the strand from its background. This won’t change the camera itself.</p>
+<div class="row apart flow"><small>100% is neutral</small><button id="resetAdjustments" class="plain" disabled>Reset adjustments</button></div>
 <div class="range"><div class="row apart"><label for="brightness">Brightness</label><output id="brightnessValue" for="brightness"></output></div>
 <input type="range" min="60" max="140" step="1" id="brightness" disabled></div>
 <div class="range"><div class="row apart"><label for="contrast">Contrast</label><output id="contrastValue" for="contrast"></output></div>
 <input type="range" min="60" max="160" step="1" id="contrast" disabled></div>
 <div class="range"><div class="row apart"><label for="sharpness">Sharpness</label><output id="sharpnessValue" for="sharpness"></output></div>
 <input type="range" min="0" max="200" step="1" id="sharpness" disabled></div>
+</div>
 </div>
 <div class="stack sectionBreak">
 <h2>Detection timing</h2>
@@ -295,8 +330,20 @@ const canEdit = () => !!statusData && !statusData.edit_lock && !offline && !busy
 const settings = () => location.hash === '#settings';
 const defaults = {brightness:100, contrast:100, sharpness:100, seconds:3, arm_frames:3};
 const imageFields = ['brightness','contrast','sharpness'];
-const saved = () => ({...defaults, ...statusData?.tuning});
-const candidate = () => Object.fromEntries(Object.keys(defaults).map(id => [id, $(id).valueAsNumber]));
+// A missing flag means manual on an existing calibration, not on a new camera.
+function saved() {
+  const config=statusData?.config, tuning=statusData?.tuning;
+  const auto=!config || (config.detector!=='directional' && tuning?.auto===true);
+  return {...defaults,...tuning,auto};
+}
+// Directional tracking temporarily overrides the box preference, not its sliders.
+let preferAuto=true;
+const automatic = () => preferAuto && $('detector').value!=='directional';
+function candidate() {
+  const values=Object.fromEntries(Object.keys(defaults).map(id => [id, $(id).valueAsNumber]));
+  if (automatic()) values.auto=true;
+  return values;
+}
 let previewTimer, previewPending=false, imageRequest=0;
 function updateOutputs() {
   for (const id of Object.keys(defaults)) {
@@ -305,7 +352,10 @@ function updateOutputs() {
     $(id).setAttribute('aria-valuetext',value);
   }
 }
-function setTuning(values) {
+function restoreTuning() {
+  const values=saved();
+  preferAuto=values.auto;
+  $('detector').value=statusData?.config?.detector || 'single';
   for (const id of Object.keys(defaults)) $(id).value=values[id];
   updateOutputs();
 }
@@ -316,8 +366,8 @@ function tune(imageChanged) {
     // Debounce rapid slider input; only the latest exact server preview can enable Save.
     clearTimeout(previewTimer);
     ++imageRequest;
-    previewPending=true;
-    previewTimer=setTimeout(()=>loadFrame('preview'),160);
+    previewPending=$('photo').getAttribute('src')!==frameSource(current.frame,candidate());
+    if (previewPending) previewTimer=setTimeout(()=>loadFrame('preview'),160);
   }
   controls();
 }
@@ -326,6 +376,13 @@ $('resetAdjustments').onclick=()=>{
   for (const id of imageFields) $(id).value=defaults[id];
   tune(true);
 };
+function chooseProcessing(auto) {
+  if (!frozen || !canEdit() || $('detector').disabled || $('detector').value==='directional' || preferAuto===auto) return;
+  preferAuto=auto;
+  tune(true);
+}
+$('autoVision').onclick=()=>chooseProcessing(true);
+$('manual').onclick=()=>chooseProcessing(false);
 $('rule').onchange=()=>controls();
 const multi = () => $('detector').value==='regions';
 function zoneTools() {
@@ -376,8 +433,18 @@ function controls() {
   const single=$('detector').value==='single', many=multi(), directional=!single && !many;
   const readonly=!frozen || !editable || !connected || loading || expired;
   $('detector').disabled=$('rule').disabled=$('reverse').disabled=readonly;
-  $('resetAdjustments').disabled=readonly || imageFields.every(id=>$(id).valueAsNumber===100);
-  for (const id of Object.keys(defaults)) $(id).disabled=readonly || (id==='seconds' && directional);
+  const auto=automatic();
+  $('processingOptions').hidden=directional;
+  $('manualOnly').hidden=!directional;
+  $('autoVision').disabled=$('manual').disabled=readonly || directional;
+  $('autoVision').setAttribute('aria-pressed',String(auto));
+  $('manual').setAttribute('aria-pressed',String(!auto));
+  $('manualAdjustments').hidden=auto;
+  $('autoHint').hidden=!auto;
+  $('resetAdjustments').disabled=readonly || auto || imageFields.every(id=>$(id).valueAsNumber===defaults[id]);
+  for (const id of Object.keys(defaults)) {
+    $(id).disabled=readonly || (auto && imageFields.includes(id)) || (id==='seconds' && directional);
+  }
   $('secondsHint').textContent=directional ? 'Directional tracking uses the order of the three readings instead of this timer.' : 'Require continuous absence. Unclear readings interrupt the timer.';
   $('direction').hidden=!directional;
   $('multi').hidden=!many;
@@ -410,7 +477,7 @@ function controls() {
   $('placeholder').textContent=offline?'Server unavailable · reconnecting…':imageFailed?'Preview unavailable · retrying…':s && !connected ? s.message : 'Waiting for camera…';
   canvas.tabIndex=readonly ? -1 : 0;
   canvas.setAttribute('aria-label',frozen ? $('guide').textContent : 'Filament detection overlay');
-  $('editHint').textContent=frozen ? 'Keep filament loaded. Saving recalibrates detection using the frozen image, selected area and settings.' : s?.edit_lock ? 'Read-only while editing is locked. These are your saved settings.' : 'Editing starts when a camera frame is available.';
+  $('editHint').textContent=frozen ? 'Saving recalibrates detection using this frozen image, the selected area and your settings.' : s?.edit_lock ? 'Read-only while editing is locked. These are your saved settings.' : 'Editing starts when a camera frame is available.';
 }
 
 function protection(s,ok) {
@@ -434,15 +501,24 @@ function protection(s,ok) {
     !ok || !s.config || !allowed ? 'Not armed. Check calibration, camera and service approval before printing.' :
     'Not armed. Requires an active print and '+saved().arm_frames+' fresh loaded frames.';
 }
+// Only the live detector reports confidence. Frozen previews have no measurements.
+function showQuality(quality) {
+  $('quality').hidden=!quality;
+  if (!quality) return;
+  const {label,separation,width,brightness,contrast}=quality;
+  const color=['Excellent','Good'].includes(label)?'green':label==='No strand'?'':'amber';
+  badge($('qualityLabel'),label,color);
+  $('separation').textContent=Number.isFinite(separation)?separation+' / 255':'—';
+  $('strandWidth').textContent=Number.isFinite(width)?Number(width.toFixed(1))+' px':'—';
+  $('liveBrightness').textContent=Number.isFinite(brightness)?brightness+'%':'—';
+  $('liveContrast').textContent=Number.isFinite(contrast)?contrast+'%':'—';
+}
 function render(s) {
   const ok=!offline && s?.connected;
   const result=ok && s.result;
   const zones=result?.zones || [];
   const mode=s?.mode;
-  if (!frozen) {
-    setTuning(saved());
-    $('detector').value=s?.config?.detector || 'single';
-  }
+  if (!frozen) restoreTuning();
   if (s) {
     protection(s,ok);
     $('version').textContent = 'StrandWatch ' + s.version;
@@ -455,6 +531,8 @@ function render(s) {
   }
   const many=s?.config?.detector==='regions', directional=s?.config?.detector==='directional';
   const vote=many?result?.vote:zones[0];
+  $('processingMode').textContent=!s ? '—' : saved().auto ? (s.config?'AutoVision':'AutoVision preview') : 'Manual';
+  showQuality(s?.config && result?.quality);
   document.querySelector('.zones').hidden=document.querySelector('.meters').hidden=!directional;
   $('method').textContent=!s?.config?'—':many?s.config.regions.length+' zones':directional?'Directional':'Single box';
   $('ruleRow').hidden=!s?.config;
@@ -572,14 +650,17 @@ $('showZones').onchange=draw;
 
 // Live, refresh and adjustment requests share the same image pipeline. An
 // adjustment always reuses the frozen frame, including before the first box.
+function frameSource(frame,tuning) {
+  const params=new URLSearchParams({frame});
+  if (tuning.auto) params.set('auto','1');
+  else for (const id of imageFields) params.set(id,tuning[id]);
+  return './frame.jpg?'+params;
+}
 async function loadFrame(kind='live') {
   const preview=kind==='preview', live=kind==='live';
   const s=preview ? current : statusData;
-  if (!s?.connected || offline || busy || loading || frozen===live) return;
-  const tuning=live?saved():candidate();
-  const params=new URLSearchParams({frame:s.frame});
-  for (const id of imageFields) params.set(id,tuning[id]);
-  const src='./frame.jpg?'+params;
+  if (!s?.connected || offline || (busy && !preview) || loading || frozen===live) return;
+  const src=frameSource(s.frame,live?saved():candidate());
   if (live && current && $('photo').getAttribute('src')===src) {
     current=s; controls(); draw(); return;
   }
@@ -625,9 +706,8 @@ function beginCalibration() {
   if (!canEdit() || !current || !statusData.connected) return;
   abandonRequest();
   if (!frozen) {
-    setTuning(saved());
+    restoreTuning();
     const config=statusData.config;
-    $('detector').value=config?.detector || 'single';
     const line=config?.line;
     $('reverse').checked=!!line && (Math.abs(line[2]-line[0])>Math.abs(line[3]-line[1]) ? line[2]<line[0] : line[3]<line[1]);
     const changed=config?.size && (config.size[0]!==$('photo').naturalWidth || config.size[1]!==$('photo').naturalHeight);
@@ -644,7 +724,7 @@ function cancelCalibration() {
   abandonRequest();
   drawing=false;region=anchor=drag=null;
   frozen=false;point=null;expired=false;current=null;$('fault').hidden=true;
-  controls();draw();
+  restoreTuning();controls();draw();
 }
 function route() {
   const edit=settings();
@@ -672,7 +752,7 @@ $('detector').onchange=()=>{
   if(multi() && !regions.length && region) {regions=[region];selected=1;}
   if(!multi() && !region && regions.length) region=regions[0];
   drawing=$('detector').value!=='directional';
-  anchor=drag=point=null;$('fault').hidden=true;controls();draw();
+  anchor=drag=point=null;$('fault').hidden=true;tune(true);draw();
 };
 $('area').onclick=()=>{
   drawing=!drawing;anchor=drag=point=null;$('fault').hidden=true;controls();draw();
@@ -880,6 +960,7 @@ async function post(action,data) {
       return;
     }
     cancelCalibration();
+    showQuality(null);
     if (action!=='camera' && settings()) location.hash='monitor';
     toast(data.disarm ? 'Auto-pause disabled. Validate before approving again.' : {camera:'Camera selected',reset:'Calibration cleared',calibrate:'Calibration saved'}[action]);
   } catch {fail('Could not verify the change. Check the connection and current settings.');}
@@ -889,7 +970,7 @@ async function post(action,data) {
     controls();poll();
   }
 }
-setTuning(defaults);
+restoreTuning();
 route();
 poll();
 </script>

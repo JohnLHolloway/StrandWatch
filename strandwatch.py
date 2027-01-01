@@ -17,9 +17,9 @@ from PIL import Image, ImageEnhance
 
 import demo
 from monitor import Guard, discover, pause, printer, snapshot, request
-from vision import analyze, calibrate, learn_box, learn_regions
+from vision import analyze, calibrate, evaluate_auto, exposure, learn_box, learn_regions
 
-VERSION = '1.0.0'
+VERSION = '1.1.0-beta.1'
 DEFAULTS = dict(brightness=100, contrast=100, sharpness=100, seconds=3, arm_frames=3)
 LIMITS = dict(brightness=(60,140), contrast=(60,160), sharpness=(0,200), seconds=(2,10), arm_frames=(3,10))
 FILTERS = dict(brightness=ImageEnhance.Brightness, contrast=ImageEnhance.Contrast,
@@ -27,9 +27,13 @@ FILTERS = dict(brightness=ImageEnhance.Brightness, contrast=ImageEnhance.Contras
 
 
 def tuning(values):
-    if not isinstance(values, dict) or not values.keys() <= LIMITS.keys():
+    if not isinstance(values, dict) or not values.keys() <= LIMITS.keys() | {'auto'}:
         raise ValueError('Unknown detection settings')
     for key, value in values.items():
+        if key == 'auto':
+            if type(value) is not bool:
+                raise ValueError('AutoVision must be on or off')
+            continue
         lo, hi = LIMITS[key]
         if type(value) is not int or not lo <= value <= hi:
             raise ValueError(f'{key} must be a whole number from {lo} to {hi}')
@@ -37,6 +41,8 @@ def tuning(values):
 
 
 def adjusted(image, settings):
+    if settings.get('auto'):
+        return exposure(image)[0]
     for name, filter_type in FILTERS.items():
         if settings[name] != 100:
             image = filter_type(image).enhance(settings[name]/100)
@@ -119,7 +125,8 @@ class Watch:
         path = self.directory / (camera + '.json')
         config = None
         if self.mode == 'demo':
-            config = learn_box(demo.frame(0), [335, 170, 465, 280])
+            config = learn_box(demo.frame(0), [335, 170, 465, 280], auto=True)
+            config['tuning'] = tuning({'auto': True})
         elif path.exists():
             config = json.loads(path.read_text())
         if self.mode == 'pause' and not config:
@@ -231,12 +238,17 @@ class Watch:
         detector = data.get('detector', 'directional' if 'x' in data else 'single')
         settings = tuning(data.get('tuning',self.tuning))
         with Image.open(io.BytesIO(raw)) as raw_image:
-            image = adjusted(raw_image.convert('RGB'), settings)
+            auto = settings.get('auto', False)
+            image = raw_image.convert('RGB')
+            if not auto:
+                image = adjusted(image, settings)
             if detector == 'single':
-                config = learn_box(image, data.get('region'))
+                config = learn_box(image, data.get('region'), auto=auto)
             elif detector == 'regions':
-                config = learn_regions(image, data.get('regions'), data.get('rule'))
+                config = learn_regions(image, data.get('regions'), data.get('rule'), auto=auto)
             elif detector == 'directional':
+                if auto:
+                    raise ValueError('Directional tracking requires manual processing')
                 x, y = round(data['x']), round(data['y'])
                 config = calibrate(image, x, y, reverse=data.get('reverse') is True,
                                    region=data.get('region'))
@@ -295,8 +307,11 @@ class Watch:
                 self.reset(self.message)
             return None
         # Raw-frame checks above must not be masked by image adjustments.
-        image = adjusted(image, self.tuning)
-        self.result = analyze(image, self.config)
+        if self.config.get('auto'):
+            image, self.result = evaluate_auto(image, self.config)
+        else:
+            image = adjusted(image, self.tuning)
+            self.result = analyze(image, self.config)
         self.history.append(clipped(image, self.config))
         if self.mode == 'pause':
             if not job_info:
@@ -493,6 +508,11 @@ class Handler(BaseHTTPRequestHandler):
         if path.path == '/frame.jpg':
             try:
                 settings = tuning({k:int(query[k][0]) for k in FILTERS if k in query})
+                if 'auto' in query:
+                    if query['auto'] not in (['0'], ['1']):
+                        raise ValueError('Invalid processing mode')
+                    if query['auto'] == ['1']:
+                        settings['auto'] = True
             except ValueError:
                 return self.reply({'error':'Invalid preview adjustments'}, code=400)
             if settings != DEFAULTS:

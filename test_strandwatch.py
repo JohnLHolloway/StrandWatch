@@ -132,6 +132,11 @@ class DashboardTests(unittest.TestCase):
             self.assertIn("frame-ancestors 'self'",response.headers['Content-Security-Policy'])
         with urlopen(base + '/frame.jpg?frame=1&brightness=80&contrast=115&sharpness=125') as response:
             self.assertNotEqual(response.read(), self.watch.frames[1])
+        with urlopen(base + '/frame.jpg?frame=1&auto=1') as response:
+            self.assertNotEqual(response.read(), self.watch.frames[1])
+        with self.assertRaises(HTTPError) as invalid:
+            urlopen(base + '/frame.jpg?frame=1&auto=yes')
+        self.assertEqual(invalid.exception.code,400)
         with self.assertRaises(HTTPError) as bad:
             urlopen(base + '/frame.jpg?frame=1&brightness=160')
         self.assertEqual(bad.exception.code,400)
